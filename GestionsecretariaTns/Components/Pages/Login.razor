@@ -1,0 +1,152 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+@using GestionsecretariaTns.Components.Layout
+@using GestionsecretariaTns.Services
+
+@inject LoginService LoginService
+@inject UserSessionService Session
+@inject NavigationManager Navigation
+
+@layout EmptyLayout
+
+<MudContainer MaxWidth="MaxWidth.False" Class="login-page">
+
+    <MudPaper Elevation="8" Class="login-card">
+
+        <div style="text-align:center">
+
+            <MudIcon Icon="@Icons.Material.Filled.AccountBalance"
+                     Size="Size.Large"
+                     Style="font-size:60px;color:white;" />
+
+            <MudText Typo="Typo.h4"
+                     Style="color:white;font-weight:bold;margin-top:10px;">
+                TN'S SECRETARIAT PUBLIC
+            </MudText>
+
+            <MudDivider Class="my-4" />
+
+            <MudText Typo="Typo.h6"
+                     Style="color:white;">
+                Authentification Utilisateur
+            </MudText>
+
+        </div>
+
+        <br />
+
+        <MudTextField T="string"
+                      @bind-Value="Username"
+                      Label="Nom d'utilisateur"
+                      Variant="Variant.Outlined"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Person"
+                      Style="width:100%;" />
+
+        <br />
+
+        <MudTextField T="string"
+                      @bind-Value="Password"
+                      Label="Mot de passe"
+                      InputType="InputType.Password"
+                      Variant="Variant.Outlined"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Lock"
+                      Style="width:100%;" />
+
+        <br />
+
+        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <MudAlert Severity="Severity.Error">
+                @ErrorMessage
+            </MudAlert>
+
+            <br />
+        }
+
+        <MudButton Variant="Variant.Filled"
+                   FullWidth="true"
+                   OnClick="LoginUser"
+                   StartIcon="@Icons.Material.Filled.Login"
+                   Style="height:50px;
+                          font-size:16px;
+                          font-weight:bold;
+                          color:white;
+                          background:linear-gradient(90deg,#1E3A8A,#2563EB);
+                          border-radius:12px;">
+
+            SE CONNECTER
+
+        </MudButton>
+
+        <MudText Align="Align.Center"
+                 Style="margin-top:25px;color:white;">
+
+            © 2026 TN'S SECRETARIAT PUBLIC
+
+        </MudText>
+
+    </MudPaper>
+
+</MudContainer>
+
+@code {
+
+    private string Username = string.Empty;
+    private string Password = string.Empty;
+    private string ErrorMessage = string.Empty;
+
+    private async Task LoginUser()
+    {
+        try
+        {
+            ErrorMessage = string.Empty;
+
+            var user = await LoginService.LoginAsync(
+                Username.Trim(),
+                Password.Trim());
+
+            if (user == null)
+            {
+                ErrorMessage = "Nom d'utilisateur ou mot de passe incorrect.";
+                return;
+            }
+
+            Session.Login(
+                user.Username,
+                user.FullName,
+                user.Role);
+
+            Navigation.NavigateTo("/dashboard");
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+}
+
+<style>
+
+    .login-page {
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+        background: linear-gradient(135deg,#0F172A,#1E3A8A,#2563EB);
+    }
+
+    .login-card {
+        width: 100%;
+        max-width: 450px;
+        padding: 40px;
+        border-radius: 25px;
+        background: rgba(255,255,255,0.25);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255,255,255,0.3);
+    }
+
+</style>

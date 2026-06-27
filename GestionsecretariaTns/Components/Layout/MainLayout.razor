@@ -1,0 +1,150 @@
+﻿@inherits LayoutComponentBase
+@using GestionsecretariaTns.Services
+
+@inject UserSessionService Session
+@inject NavigationManager Navigation
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<div class="layout-container">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <NavMenu />
+    </aside>
+
+    <!-- Contenu -->
+    <main class="main-content">
+
+        <!-- Header -->
+        <header class="topbar">
+
+            <div class="title">
+
+                <MudIcon Icon="@Icons.Material.Filled.AccountBalance"
+                         Size="Size.Medium"
+                         Class="me-2" />
+
+                <MudText Typo="Typo.h5">
+                    Gestion des Dettes
+                </MudText>
+
+            </div>
+
+            <MudSpacer />
+
+            @if (Session.IsLoggedIn)
+            {
+                <div class="user-box">
+
+                    <MudAvatar Color="Color.Primary"
+                               Icon="@Icons.Material.Filled.Person" />
+
+                    <div class="user-info">
+
+                        <MudText Typo="Typo.body1">
+                            <b>@Session.FullName</b>
+                        </MudText>
+
+                        <MudText Typo="Typo.caption">
+                            @Session.Role
+                        </MudText>
+
+                    </div>
+
+                    <MudIconButton Icon="@Icons.Material.Filled.Logout"
+                                   Color="Color.Error"
+                                   OnClick="Logout" />
+
+                </div>
+            }
+
+        </header>
+
+        <!-- Corps -->
+        <section class="page-body">
+
+            @Body
+
+        </section>
+
+    </main>
+
+</div>
+
+<div id="blazor-error-ui">
+    An unhandled error has occurred.
+    <a href="" class="reload">Reload</a>
+    <a class="dismiss">🗙</a>
+</div>
+
+@code
+{
+    private void Logout()
+    {
+        Session.Logout();
+        Navigation.NavigateTo("/");
+    }
+}
+
+<style>
+
+    .layout-container {
+        display: flex;
+        min-height: 100vh;
+        background: #f5f7fb;
+    }
+
+    .sidebar {
+        width: 260px;
+        flex-shrink: 0;
+    }
+
+    .main-content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .topbar {
+        height: 70px;
+        background: white;
+        display: flex;
+        align-items: center;
+        padding: 0 25px;
+        box-shadow: 0 2px 10px rgba(0,0,0,.08);
+    }
+
+    .title {
+        display: flex;
+        align-items: center;
+        font-weight: bold;
+        color: #1E3A8A;
+    }
+
+    .user-box {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: #F8FAFC;
+        padding: 8px 15px;
+        border-radius: 14px;
+        box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    }
+
+    .user-info {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .page-body {
+        padding: 25px;
+        flex: 1;
+        overflow: auto;
+        background: #F5F7FB;
+    }
+
+</style>

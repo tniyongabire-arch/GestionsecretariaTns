@@ -1,0 +1,130 @@
+﻿@using MudBlazor
+
+<div class="sidebar">
+
+    <div class="logo-section">
+
+        <MudIcon Icon="@Icons.Material.Filled.Business"
+                 Size="Size.Large"
+                 Class="logo-icon" />
+
+        <div class="logo-text">
+            TN'S SECRETARIAT
+        </div>
+
+    </div>
+
+    <div class="menu-section">
+
+        <NavLink href="/dashboard" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.Dashboard" />
+            <span>Dashboard</span>
+        </NavLink>
+
+        <NavLink href="/Clients" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.People" />
+            <span>Clients</span>
+        </NavLink>
+
+        <NavLink href="/dettes" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" />
+            <span>Dettes</span>
+        </NavLink>
+
+        <NavLink href="/paiements" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.Payments" />
+            <span>Paiements</span>
+        </NavLink>
+
+        <NavLink href="/rapports" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.Assessment" />
+            <span>Rapports</span>
+        </NavLink>
+
+        <NavLink href="/users" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" />
+            <span>Utilisateurs</span>
+        </NavLink>
+
+    </div>
+
+    <div class="logout-section">
+
+        <NavLink href="/" class="menu-link logout-link">
+            <MudIcon Icon="@Icons.Material.Filled.Logout" />
+            <span>Déconnexion</span>
+        </NavLink>
+
+    </div>
+
+</div>
+
+<style>
+
+    .sidebar {
+        height: 100vh;
+        width: 260px;
+        background: linear-gradient(180deg,#0F172A,#1E3A8A,#312E81);
+        display: flex;
+        flex-direction: column;
+        color: white;
+    }
+
+    .logo-section {
+        padding: 25px 20px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .logo-icon {
+        color: #60A5FA;
+    }
+
+    .logo-text {
+        font-size: 20px;
+        font-weight: bold;
+    }
+
+    .menu-section {
+        flex: 1;
+        padding: 15px;
+    }
+
+    .menu-link {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
+        border-radius: 12px;
+        color: white !important;
+        text-decoration: none !important;
+        transition: all .3s ease;
+    }
+
+        .menu-link:hover {
+            background: rgba(255,255,255,0.15);
+            transform: translateX(5px);
+        }
+
+        .menu-link.active {
+            background: rgba(255,255,255,0.20);
+            font-weight: bold;
+        }
+
+    .logout-section {
+        padding: 15px;
+        border-top: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .logout-link {
+        background: rgba(220,38,38,.25);
+    }
+
+        .logout-link:hover {
+            background: rgba(220,38,38,.40);
+        }
+
+</style>

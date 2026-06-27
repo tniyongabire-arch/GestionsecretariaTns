@@ -1,0 +1,42 @@
+﻿@page "/dashboard"
+
+@using GestionsecretariaTns.Services
+@using MudBlazor
+
+@inject UserSessionService Session
+@inject NavigationManager Navigation
+
+@code {
+
+    protected override void OnInitialized()
+    {
+        if (!Session.IsLoggedIn)
+        {
+            Navigation.NavigateTo("/", true);
+        }
+    }
+
+    private void Logout()
+    {
+        Session.Logout();
+        Navigation.NavigateTo("/", true);
+    }
+}
+
+<style>
+
+    .dashboard-header {
+        border-radius: 16px;
+    }
+
+    .stat-card {
+        text-align: center;
+        border-radius: 16px;
+        transition: 0.3s;
+    }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+</style>

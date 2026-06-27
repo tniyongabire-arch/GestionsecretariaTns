@@ -1,0 +1,435 @@
+﻿@inject IDialogService DialogService
+@inject IJSRuntime JS
+@page "/clients"
+@rendermode InteractiveServer
+
+@using MudBlazor
+@using GestionsecretariaTns.Models
+@using GestionsecretariaTns.Services
+
+@inject ClientService ClientService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.False" Class="client-page pa-6">
+
+    <!-- HEADER -->
+    <MudPaper Elevation="0" Class="header-card pa-6 mb-6">
+
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+
+            <MudAvatar Size="Size.Large"
+                       Color="Color.Primary"
+                       Icon="@Icons.Material.Filled.People" />
+
+            <div>
+
+                <MudText Typo="Typo.h4">
+                    Gestion des Clients
+                </MudText>
+
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Création et gestion des clients
+                </MudText>
+
+            </div>
+
+        </MudStack>
+
+    </MudPaper>
+
+    <MudGrid Spacing="3">
+
+        <!-- FORMULAIRE -->
+        <MudItem xs="12" lg="4">
+
+            <MudPaper Elevation="4" Class="form-card pa-6 h-100">
+
+                <MudText Typo="Typo.h5" Class="mb-4">
+                    Informations du client
+                </MudText>
+
+                <MudForm @ref="_form">
+
+                    <MudTextField T="string"
+                                  Label="Nom"
+                                  @bind-Value="client.Nom"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Margin="Margin.Dense"
+                                  For="@(() => client.Nom)"
+                                  StartIcon="@Icons.Material.Filled.Person" />
+
+                    <MudTextField T="string"
+                                  Label="Prénom"
+                                  @bind-Value="client.Prenom"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Margin="Margin.Dense"
+                                  Class="mt-3"
+                                  For="@(() => client.Prenom)"
+                                  StartIcon="@Icons.Material.Filled.Badge" />
+
+                    <MudTextField T="string"
+                                  Label="Téléphone"
+                                  @bind-Value="client.Telephone"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Margin="Margin.Dense"
+                                  Class="mt-3"
+                                  For="@(() => client.Telephone)"
+                                  StartIcon="@Icons.Material.Filled.Phone" />
+
+                    <MudTextField T="string"
+                                  Label="NIF"
+                                  @bind-Value="client.NIF"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Margin="Margin.Dense"
+                                  Class="mt-3"
+                                  For="@(() => client.NIF)"
+                                  StartIcon="@Icons.Material.Filled.Badge" />
+
+                    <MudTextField T="string"
+                                  Label="Adresse"
+                                  @bind-Value="client.Adresse"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Margin="Margin.Dense"
+                                  Class="mt-3"
+                                  For="@(() => client.Adresse)"
+                                  StartIcon="@Icons.Material.Filled.LocationOn" />
+
+                    <MudStack Row="true" Spacing="2" Class="mt-5">
+
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Save"
+                                   Loading="@loading"
+                                   Disabled="@loading"
+                                   OnClick="SaveClient">
+
+                            @(isEditMode ? "Modifier" : "Enregistrer")
+
+                        </MudButton>
+
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Secondary"
+                                   StartIcon="@Icons.Material.Filled.Refresh"
+                                   OnClick="ResetForm">
+
+                            Annuler
+
+                        </MudButton>
+
+                    </MudStack>
+
+                </MudForm>
+
+            </MudPaper>
+
+        </MudItem>
+
+        <!-- LISTE DES CLIENTS -->
+        <MudItem xs="12" lg="8">
+
+            <MudPaper Elevation="4" Class="form-card pa-6 h-100">
+
+                <MudStack Row="true"
+                          Justify="Justify.SpaceBetween"
+                          AlignItems="AlignItems.Center"
+                          Class="mb-4">
+
+                    <MudText Typo="Typo.h5">
+                        Liste des clients
+                    </MudText>
+
+                    <MudText Typo="Typo.body2"
+                             Color="Color.Primary">
+
+                        Nombre de clients : @FilteredClients.Count()
+
+                    </MudText>
+
+                </MudStack>
+
+                <!-- RECHERCHE -->
+                <MudTextField T="string"
+                              @bind-Value="searchString"
+                              Placeholder="Rechercher un client (Nom, Prénom, Téléphone ou NIF)..."
+                              Variant="Variant.Outlined"
+                              FullWidth="true"
+                              Immediate="true"
+                              Clearable="true"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search"
+                              Class="mb-4" />
+
+                <!-- TABLEAU -->
+                <MudTable Items="FilteredClients"
+                          Hover="true"
+                          Dense="true"
+                          Striped="true"
+                          Bordered="true"
+                          Breakpoint="Breakpoint.Sm">
+
+                    <HeaderContent>
+
+                        <MudTh>Nom</MudTh>
+                        <MudTh>Prénom</MudTh>
+                        <MudTh>Téléphone</MudTh>
+                        <MudTh>NIF</MudTh>
+                        <MudTh>Adresse</MudTh>
+                        <MudTh Align="Align.Center">Actions</MudTh>
+
+                    </HeaderContent>
+
+                    <RowTemplate>
+
+                        <MudTd DataLabel="Nom">
+                            @context.Nom
+                        </MudTd>
+
+                        <MudTd DataLabel="Prénom">
+                            @context.Prenom
+                        </MudTd>
+
+                        <MudTd DataLabel="Téléphone">
+                            @context.Telephone
+                        </MudTd>
+
+                        <MudTd DataLabel="NIF">
+                            @context.NIF
+                        </MudTd>
+
+                        <MudTd DataLabel="Adresse">
+                            @context.Adresse
+                        </MudTd>
+
+                        <MudTd DataLabel="Actions" Align="Align.Center">
+
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                           Color="Color.Primary"
+                                           Size="Size.Small"
+                                           OnClick="@(() => EditClient(context.Id))" />
+
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           OnClick="@(() => DeleteClient(context.Id))" />
+
+                        </MudTd>
+
+                    </RowTemplate>
+
+                    <NoRecordsContent>
+
+                        <MudText Class="pa-4">
+                            Aucun client trouvé.
+                        </MudText>
+
+                    </NoRecordsContent>
+
+                </MudTable>
+
+            </MudPaper>
+
+        </MudItem>
+
+    </MudGrid>
+
+</MudContainer>
+
+     
+                    
+
+
+<style>
+
+    .client-page {
+        min-height: 100vh;
+        padding: 30px;
+        background: radial-gradient(circle at top left, rgba(67,97,238,.10), transparent 30%), radial-gradient(circle at bottom right, rgba(72,149,239,.08), transparent 35%), linear-gradient(135deg, #f8f9fc 0%, #eef2ff 50%, #ffffff 100%);
+    }
+
+    .header-card {
+        background: rgba(255,255,255,.92);
+        backdrop-filter: blur(10px);
+        border-radius: 20px;
+        border: 1px solid #e8ebf7;
+        box-shadow: 0 10px 30px rgba(0,0,0,.06);
+    }
+
+    .form-card {
+        background: rgba(255,255,255,.96);
+        backdrop-filter: blur(8px);
+        border-radius: 20px;
+        border: 1px solid #edf0f7;
+        box-shadow: 0 12px 35px rgba(0,0,0,.08);
+        transition: .3s;
+    }
+
+        .form-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 18px 45px rgba(0,0,0,.12);
+        }
+
+    .mud-table {
+        border-radius: 14px;
+        overflow: hidden;
+    }
+
+        .mud-table thead {
+            background: #4f46e5;
+        }
+
+            .mud-table thead th {
+                color: white !important;
+                font-weight: 600;
+            }
+
+        .mud-table tbody tr:hover {
+            background: #eef4ff !important;
+        }
+
+    .floating-title {
+        font-size: 34px;
+        font-weight: bold;
+        color: #1e3a8a;
+        display: inline-block;
+        animation: floating 3s ease-in-out infinite;
+    }
+
+    @@keyframes floating {
+        0% {
+            transform: translateY(0);
+        }
+
+        50% {
+            transform: translateY(-8px);
+        }
+
+        100% {
+            transform: translateY(0);
+        }
+    }
+
+</style>
+
+@code{
+    private string searchString = string.Empty;
+    private IEnumerable<Client> FilteredClients =>
+    string.IsNullOrWhiteSpace(searchString)
+        ? clients
+        : clients.Where(c =>
+            (!string.IsNullOrWhiteSpace(c.Nom) &&
+             c.Nom.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+            ||
+            (!string.IsNullOrWhiteSpace(c.Telephone) &&
+             c.Telephone.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+            ||
+            (!string.IsNullOrWhiteSpace(c.NIF) &&
+             c.NIF.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+        );
+    private bool isEditMode = false;
+    private Client client = new();
+
+    private List<Client> clients = new();
+
+    private MudForm? _form;
+
+    private bool loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        clients = await ClientService.GetAllClientsAsync();
+    }
+
+    private async Task SaveClient()
+    {
+        await _form!.Validate();
+
+        if (!_form.IsValid)
+            return;
+
+        try
+        {
+            loading = true;
+
+            if (isEditMode)
+            {
+                await ClientService.UpdateClientAsync(client);
+
+                Snackbar.Add("Client modifié avec succès.", Severity.Success);
+
+                isEditMode = false;
+            }
+            else
+            {
+                var resultat = await ClientService.AddClient(client);
+
+                if (!resultat)
+                {
+                    Snackbar.Add("Ce NIF existe déjà.", Severity.Error);
+                    return;
+                }
+
+                Snackbar.Add("Client enregistré avec succès.", Severity.Success);
+            }
+
+            clients = await ClientService.GetAllClientsAsync();
+
+            client = new Client();
+
+            await _form.ResetAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+    private async Task EditClient(int id)
+    {
+        var c = await ClientService.GetClientByIdAsync(id);
+
+        if (c == null)
+            return;
+
+        client = new Client
+        {
+            Id = c.Id,
+            Nom = c.Nom,
+            Prenom = c.Prenom,
+            Telephone = c.Telephone,
+            NIF = c.NIF,
+            Adresse = c.Adresse
+        };
+
+        isEditMode = true;
+    }
+    private async Task DeleteClient(int id)
+    {
+        bool confirm = await JS.InvokeAsync<bool>("confirm",
+            "Voulez-vous vraiment supprimer ce client ?");
+
+        if (!confirm)
+            return;
+
+        await ClientService.DeleteClientAsync(id);
+
+        clients = await ClientService.GetAllClientsAsync();
+
+        Snackbar.Add("Client supprimé avec succès.", Severity.Success);
+    }
+    private async Task ResetForm()
+    {
+        client = new Client();
+
+        if (_form is not null)
+            await _form.ResetAsync();
+    }
+
+}
