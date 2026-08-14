@@ -1,8 +1,10 @@
 ﻿@inherits LayoutComponentBase
 @using GestionsecretariaTns.Services
+@implements IDisposable
 
 @inject UserSessionService Session
 @inject NavigationManager Navigation
+@inject NotificationService NotificationService
 
 <MudThemeProvider />
 <MudPopoverProvider />
@@ -23,18 +25,27 @@
         <header class="topbar">
 
             <div class="title">
-
                 <MudIcon Icon="@Icons.Material.Filled.AccountBalance"
                          Size="Size.Medium"
                          Class="me-2" />
-
                 <MudText Typo="Typo.h5">
                     Gestion des Dettes
                 </MudText>
-
             </div>
 
             <MudSpacer />
+
+            <!-- --- INZOGERA Y'INOZAMAKURU (NOTIFICATION BADGE) --- -->
+            <div class="notification-box me-4">
+                <MudBadge Content="@UnreadCount"
+                          Color="Color.Error"
+                          Overlap="true"
+                          Visible="@(UnreadCount > 0)">
+                    <MudIconButton Icon="@Icons.Material.Filled.Notifications"
+                                   Color="Color.Default"
+                                   OnClick="GoToNotifications" />
+                </MudBadge>
+            </div>
 
             @if (Session.IsLoggedIn)
             {
@@ -83,10 +94,42 @@
 
 @code
 {
+    private int UnreadCount = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 1. Gufata umubare wa mbere igihe umushinga ufungutse
+        await NotificationService.GetActiveNotificationsAsync();
+        UnreadCount = NotificationService.GetUnreadCount();
+
+        // 2. Gukurikiranira hafi niba hari notification nshya zije
+        NotificationService.OnNotificationChanged += RefreshBadgeCount;
+    }
+
+    private void RefreshBadgeCount()
+    {
+        InvokeAsync(() =>
+        {
+            UnreadCount = NotificationService.GetUnreadCount();
+            StateHasChanged();
+        });
+    }
+
+    private void GoToNotifications()
+    {
+        Navigation.NavigateTo("/notifications");
+    }
+
     private void Logout()
     {
         Session.Logout();
         Navigation.NavigateTo("/");
+    }
+
+    public void Dispose()
+    {
+        // Guhagarika listen kugira ngo porogaramu igende neza
+        NotificationService.OnNotificationChanged -= RefreshBadgeCount;
     }
 }
 
@@ -125,6 +168,13 @@
         color: #1E3A8A;
     }
 
+    /* Imiterere y'inzogera */
+    .notification-box {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
     .user-box {
         display: flex;
         align-items: center;
@@ -147,4 +197,23 @@
         background: #F5F7FB;
     }
 
+    @@media print {
+        .sidebar, .topbar
+
+    {
+        display: none !important;
+    }
+
+    .page-body {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: white !important;
+    }
+
+    .layout-container {
+        display: block !important;
+        background: white !important;
+    }
+
+    }
 </style>

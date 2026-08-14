@@ -12,7 +12,6 @@
 
 <MudContainer MaxWidth="MaxWidth.False" Class="client-page pa-6">
 
-    <!-- HEADER -->
     <MudPaper Elevation="0" Class="header-card pa-6 mb-6">
 
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
@@ -39,7 +38,6 @@
 
     <MudGrid Spacing="3">
 
-        <!-- FORMULAIRE -->
         <MudItem xs="12" lg="4">
 
             <MudPaper Elevation="4" Class="form-card pa-6 h-100">
@@ -129,7 +127,6 @@
 
         </MudItem>
 
-        <!-- LISTE DES CLIENTS -->
         <MudItem xs="12" lg="8">
 
             <MudPaper Elevation="4" Class="form-card pa-6 h-100">
@@ -146,13 +143,12 @@
                     <MudText Typo="Typo.body2"
                              Color="Color.Primary">
 
-                        Nombre de clients : @FilteredClients.Count()
+                        Nombre de clients : @(FilteredClients?.Count() ?? 0)
 
                     </MudText>
 
                 </MudStack>
 
-                <!-- RECHERCHE -->
                 <MudTextField T="string"
                               @bind-Value="searchString"
                               Placeholder="Rechercher un client (Nom, Prénom, Téléphone ou NIF)..."
@@ -164,7 +160,6 @@
                               AdornmentIcon="@Icons.Material.Filled.Search"
                               Class="mb-4" />
 
-                <!-- TABLEAU -->
                 <MudTable Items="FilteredClients"
                           Hover="true"
                           Dense="true"
@@ -207,6 +202,13 @@
 
                         <MudTd DataLabel="Actions" Align="Align.Center">
 
+                            <MudIconButton Icon="@Icons.Material.Filled.Print"
+                                           Color="Color.Info"
+                                           Size="Size.Small"
+                                           Title="Facture Globale TNS"
+                                           Link="@($"/facture-globale/{context.Id}")"
+                                           Class="mr-1" />
+
                             <MudIconButton Icon="@Icons.Material.Filled.Edit"
                                            Color="Color.Primary"
                                            Size="Size.Small"
@@ -236,11 +238,7 @@
         </MudItem>
 
     </MudGrid>
-
 </MudContainer>
-
-     
-                    
 
 
 <style>
@@ -296,26 +294,11 @@
         font-weight: bold;
         color: #1e3a8a;
         display: inline-block;
-        animation: floating 3s ease-in-out infinite;
-    }
-
-    @@keyframes floating {
-        0% {
-            transform: translateY(0);
-        }
-
-        50% {
-            transform: translateY(-8px);
-        }
-
-        100% {
-            transform: translateY(0);
-        }
     }
 
 </style>
 
-@code{
+@code {
     private string searchString = string.Empty;
     private IEnumerable<Client> FilteredClients =>
     string.IsNullOrWhiteSpace(searchString)
@@ -341,12 +324,14 @@
 
     protected override async Task OnInitializedAsync()
     {
-        clients = await ClientService.GetAllClientsAsync();
+        clients = await ClientService.GetAllClientsAsync() ?? new List<Client>();
     }
 
     private async Task SaveClient()
     {
-        await _form!.Validate();
+        if (_form == null) return;
+
+        await _form.ValidateAsync();
 
         if (!_form.IsValid)
             return;
@@ -376,7 +361,7 @@
                 Snackbar.Add("Client enregistré avec succès.", Severity.Success);
             }
 
-            clients = await ClientService.GetAllClientsAsync();
+            clients = await ClientService.GetAllClientsAsync() ?? new List<Client>();
 
             client = new Client();
 
@@ -412,18 +397,27 @@
     }
     private async Task DeleteClient(int id)
     {
-        bool confirm = await JS.InvokeAsync<bool>("confirm",
+        bool confirm = await JS.InvokeAsync<bool>(
+            "confirm",
             "Voulez-vous vraiment supprimer ce client ?");
 
         if (!confirm)
             return;
 
-        await ClientService.DeleteClientAsync(id);
+        try
+        {
+            await ClientService.DeleteClientAsync(id);
 
-        clients = await ClientService.GetAllClientsAsync();
+            clients = await ClientService.GetAllClientsAsync() ?? new List<Client>();
 
-        Snackbar.Add("Client supprimé avec succès.", Severity.Success);
+            Snackbar.Add("Client supprimé avec succès.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
+
     private async Task ResetForm()
     {
         client = new Client();
@@ -431,5 +425,4 @@
         if (_form is not null)
             await _form.ResetAsync();
     }
-
 }

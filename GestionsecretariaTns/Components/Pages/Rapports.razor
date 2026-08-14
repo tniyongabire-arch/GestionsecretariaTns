@@ -1,0 +1,164 @@
+﻿@page "/rapports"
+@rendermode InteractiveServer
+
+@using MudBlazor
+@using Microsoft.EntityFrameworkCore
+@using GestionsecretariaTns.Models
+
+@inject IDbContextFactory<GestionsecretariaTns.Data.ApplicationDbContext> ContextFactory
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.False" Class="pa-6">
+
+    <!-- HEADER -->
+    <MudPaper Elevation="0" Class="pa-6 mb-6" Style="border-radius: 20px; background: rgba(255,255,255,.92); border: 1px solid #e8ebf7;">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+            <MudAvatar Size="Size.Large" Color="Color.Info" Icon="@Icons.Material.Filled.Assessment" />
+            <div>
+                <MudText Typo="Typo.h4" Style="font-weight: bold; color: #1E3A8A;">Rapports des Dettes</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Urutonde rw'abakiriya n'amafaranga yose hamwe baheranye - TN'S SECRETARIAT</MudText>
+            </div>
+        </MudStack>
+    </MudPaper>
+
+    <!-- CHIFFRES CLÉS -->
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-5 text-center" Style="background: linear-gradient(135deg, #1E3A8A, #3B82F6); color: white; border-radius: 15px;">
+                <MudText Typo="Typo.h6">Total Dettes</MudText>
+                <MudText Typo="Typo.h4" Class="font-weight-bold mt-2">@TotalDettes.ToString("N0") BIF</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-5 text-center" Style="background: linear-gradient(135deg, #10B981, #059669); color: white; border-radius: 15px;">
+                <MudText Typo="Typo.h6">Total Payé</MudText>
+                <MudText Typo="Typo.h4" Class="font-weight-bold mt-2">@TotalPaye.ToString("N0") BIF</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-5 text-center" Style="background: linear-gradient(135deg, #EF4444, #DC2626); color: white; border-radius: 15px;">
+                <MudText Typo="Typo.h6">Total Reste à Payer</MudText>
+                <MudText Typo="Typo.h4" Class="font-weight-bold mt-2">@TotalReste.ToString("N0") BIF</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <!-- FILTRES -->
+    <MudPaper Class="pa-6 mb-6" Elevation="3" Style="border-radius: 15px;">
+        <MudGrid AlignItems="AlignItems.Center">
+            <MudItem xs="12" sm="4">
+                <MudSelect T="int?" Label="Hitamo Umukiriya" Value="SelectedClientId" ValueChanged="OnClientChanged" AnchorOrigin="Origin.BottomCenter" Clearable="true">
+                    <MudSelectItem T="int?" Value="null">Abakiriya bose</MudSelectItem>
+                    @foreach (var client in ListClients)
+                    {
+                        <MudSelectItem T="int?" Value="@client.Id">@client.Nom @client.Prenom</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="3">
+                <MudDatePicker Label="Kuva Itariki" Date="DateDebut" DateChanged="OnDateDebutChanged" Editable="true" Clearable="true" />
+            </MudItem>
+            <MudItem xs="12" sm="3">
+                <MudDatePicker Label="Gushika Itariki" Date="DateFin" DateChanged="OnDateFinChanged" Editable="true" Clearable="true" />
+            </MudItem>
+            <MudItem xs="12" sm="2">
+                <MudCheckBox T="bool" Value="AfficherDetteUniquement" ValueChanged="ToggleDetteUniquement" Label="Abaheranye gusa" Color="Color.Error" />
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    <!-- TABLEAU -->
+    <MudPaper Elevation="4" Style="border-radius: 15px; overflow: hidden;">
+        <MudTable Items="FilteredRapportItems" Hover="true" Dense="true" Striped="true" Bordered="true">
+            <HeaderContent>
+                <MudTh>Umukiriya (Client)</MudTh>
+                <MudTh>Inimero ya Téléphone</MudTh>
+                <MudTh Style="text-align: right;">Amafaranga Aheranye Yose Hamwe</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.ClientNom @context.ClientPrenom</MudTd>
+                <MudTd>@context.Telephone</MudTd>
+                <MudTd Style="@GetResteStyle(context.Reste)">@context.Reste.ToString("N0") BIF</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private List<Client> ListClients = new();
+    private List<Dette> AllDettes = new();
+    private List<PaiementDette> AllPaiements = new();
+    private List<RapportItem> FilteredRapportItems = new();
+
+    private int? SelectedClientId;
+    private DateTime? DateDebut;
+    private DateTime? DateFin;
+    private bool AfficherDetteUniquement = false;
+    private decimal TotalDettes, TotalPaye, TotalReste;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+        ListClients = await context.Set<Client>().AsNoTracking().ToListAsync() ?? new List<Client>();
+        AllDettes = await context.Set<Dette>().AsNoTracking().ToListAsync() ?? new List<Dette>();
+        AllPaiements = await context.Set<PaiementDette>().AsNoTracking().ToListAsync() ?? new List<PaiementDette>();
+        CalculerRapports();
+    }
+
+    private void CalculerRapports()
+    {
+        var dettesFiltrees = AllDettes.AsEnumerable();
+        if (DateDebut.HasValue) dettesFiltrees = dettesFiltrees.Where(d => d.DateDette.Date >= DateDebut.Value.Date);
+        if (DateFin.HasValue) dettesFiltrees = dettesFiltrees.Where(d => d.DateDette.Date <= DateFin.Value.Date);
+
+        var listDetteIds = dettesFiltrees.Select(d => d.Id).ToList();
+        var paiementsAppliques = AllPaiements.Where(p => listDetteIds.Contains(p.DetteId)).ToList();
+
+        var tempRapports = new List<RapportItem>();
+
+        foreach (var client in ListClients)
+        {
+            if (SelectedClientId.HasValue && client.Id != SelectedClientId.Value) continue;
+
+            var clientDettes = dettesFiltrees.Where(d => d.ClientId == client.Id).ToList();
+            var idsDettesClient = clientDettes.Select(d => d.Id).ToList();
+            var clientPaiements = paiementsAppliques.Where(p => idsDettesClient.Contains(p.DetteId)).ToList();
+
+            // Koresha PrixTotal kuva muri Dette model
+            decimal totalDetteClient = clientDettes.Sum(d => d.PrixTotal);
+            // Koresha Montant kuva muri PaiementDette model
+            decimal totalPayeClient = clientPaiements.Sum(p => p.Montant);
+            decimal resteClient = totalDetteClient - totalPayeClient;
+
+            if (AfficherDetteUniquement && resteClient <= 0) continue;
+
+            tempRapports.Add(new RapportItem
+            {
+                ClientNom = client.Nom ?? "",
+                ClientPrenom = client.Prenom ?? "",
+                Telephone = client.Telephone ?? "N/A",
+                Reste = resteClient,
+                MontantDette = totalDetteClient,
+                MontantPaye = totalPayeClient
+            });
+        }
+        FilteredRapportItems = tempRapports;
+        TotalDettes = FilteredRapportItems.Sum(r => r.MontantDette);
+        TotalPaye = FilteredRapportItems.Sum(r => r.MontantPaye);
+        TotalReste = FilteredRapportItems.Sum(r => r.Reste);
+    }
+
+    private string GetResteStyle(decimal reste) => $"text-align: right; font-weight: bold; color: {(reste > 0 ? "#EF4444" : "#10B981")};";
+    private void OnClientChanged(int? id) { SelectedClientId = id; CalculerRapports(); }
+    private void OnDateDebutChanged(DateTime? d) { DateDebut = d; CalculerRapports(); }
+    private void OnDateFinChanged(DateTime? d) { DateFin = d; CalculerRapports(); }
+    private void ToggleDetteUniquement(bool v) { AfficherDetteUniquement = v; CalculerRapports(); }
+
+    public class RapportItem
+    {
+        public string ClientNom { get; set; } = ""; public string ClientPrenom { get; set; } = "";
+        public string Telephone { get; set; } = ""; public decimal Reste { get; set; }
+        public decimal MontantDette { get; set; }
+        public decimal MontantPaye { get; set; }
+    }
+}

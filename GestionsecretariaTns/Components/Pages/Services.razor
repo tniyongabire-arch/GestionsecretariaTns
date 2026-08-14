@@ -1,0 +1,377 @@
+﻿@page "/services"
+@rendermode InteractiveServer
+
+@using GestionsecretariaTns.Models
+@using GestionsecretariaTns.Services
+@using MudBlazor
+
+@inject ServiceService ServiceService
+@inject UserSessionService Session
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudContainer MaxWidth="MaxWidth.False" Class="pa-6">
+
+    <!-- HEADER -->
+    <MudPaper Elevation="2" Class="pa-5 mb-4 rounded-lg">
+
+        <MudStack Row="true"
+                  Justify="Justify.SpaceBetween"
+                  AlignItems="AlignItems.Center">
+
+            <MudStack Row="true"
+                      AlignItems="AlignItems.Center"
+                      Spacing="2">
+
+                <MudAvatar Color="Color.Primary" Size="Size.Large">
+                    <MudIcon Icon="@Icons.Material.Filled.BusinessCenter"/>
+                </MudAvatar>
+
+                <div>
+
+                    <MudText Typo="Typo.h4">
+                        Gestion des Services
+                    </MudText>
+
+                    <MudText Typo="Typo.body2"
+                             Color="Color.Secondary">
+                        Création et gestion des services
+                    </MudText>
+
+                </div>
+
+            </MudStack>
+
+            <MudChip T="string"
+                     Color="Color.Primary"
+                     Variant="Variant.Filled"
+                     Text="@($"{FilteredServices.Count()} Services")" />
+
+        </MudStack>
+
+    </MudPaper>
+
+    <!-- CONTENU -->
+    <MudGrid Spacing="3">
+
+        <!-- FORMULAIRE -->
+        <MudItem xs="12" md="4">
+
+            <MudPaper Elevation="2"
+                      Class="pa-5 rounded-lg"
+                      Style="height:100%;">
+
+                <MudForm @ref="_form">
+                    <MudTextField T="string"
+              Label="Nom du service"
+              @bind-Value="service.NomService"
+              Variant="Variant.Outlined"
+              Required="true"
+              FullWidth="true"
+              Margin="Margin.Dense"
+              Immediate="true" />
+
+<MudTextField T="string"
+              Label="Description"
+              @bind-Value="service.Description"
+              Variant="Variant.Outlined"
+              Lines="4"
+              FullWidth="true"
+              Margin="Margin.Dense"
+              Class="mt-3" />
+
+<MudDivider Class="my-4"/>
+
+<MudStack Row="true"
+          Justify="Justify.FlexEnd"
+          Spacing="2">
+
+    <MudButton Variant="Variant.Outlined"
+               Color="Color.Secondary"
+               StartIcon="@Icons.Material.Filled.Refresh"
+               OnClick="ResetForm">
+
+        Annuler
+
+    </MudButton>
+
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@(isEditMode ? Icons.Material.Filled.Edit : Icons.Material.Filled.Save)"
+               OnClick="SaveService"
+               Disabled="@loading">
+
+        @if (loading)
+        {
+            <MudProgressCircular Indeterminate="true"
+                                 Size="Size.Small"
+                                 Class="me-2" />
+        }
+
+        @(isEditMode ? "Modifier" : "Enregistrer")
+
+    </MudButton>
+
+</MudStack>
+
+</MudForm>
+
+</MudPaper>
+
+</MudItem>
+
+<!-- LISTE -->
+<MudItem xs="12" md="8">
+
+    <MudPaper Elevation="2"
+              Class="pa-5 rounded-lg">
+              <MudStack Row="true"
+          Justify="Justify.SpaceBetween"
+          AlignItems="AlignItems.Center"
+          Class="mb-4">
+
+    <MudStack Row="true"
+              AlignItems="AlignItems.Center"
+              Spacing="2">
+
+        <MudAvatar Color="Color.Primary">
+
+            <MudIcon Icon="@Icons.Material.Filled.FormatListBulleted" />
+
+        </MudAvatar>
+
+        <MudText Typo="Typo.h5">
+            Liste des Services
+        </MudText>
+
+    </MudStack>
+
+                    <MudChip T="string"
+                             Color="Color.Primary"
+                             Variant="Variant.Filled">
+
+                        @($"{FilteredServices.Count()} Services")
+
+                    </MudChip>
+
+</MudStack>
+
+<MudTextField T="string"
+              @bind-Value="searchString"
+              Placeholder="Rechercher un service..."
+              Variant="Variant.Outlined"
+              Adornment="Adornment.Start"
+              AdornmentIcon="@Icons.Material.Filled.Search"
+              Immediate="true"
+              Clearable="true"
+              FullWidth="true"
+              Class="mb-4" />
+
+<MudTable T="Service"
+          Items="FilteredServices"
+          Hover="true"
+          Dense="true"
+          Striped="true"
+          Bordered="true">
+
+    <HeaderContent>
+
+        <MudTh>Nom du service</MudTh>
+        <MudTh>Description</MudTh>
+        <MudTh>Actions</MudTh>
+
+    </HeaderContent>
+
+    <RowTemplate>
+
+        <MudTd DataLabel="Nom">
+            @context.NomService
+        </MudTd>
+
+        <MudTd DataLabel="Description">
+            @context.Description
+        </MudTd>
+
+        <MudTd>
+
+            <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           OnClick="@(() => EditService(context.Id))" />
+
+           
+
+        </MudTd>
+
+    </RowTemplate>
+
+    <NoRecordsContent>
+
+        <MudText Align="Align.Center"
+                 Class="pa-5">
+
+            Aucun service trouvé.
+
+        </MudText>
+
+    </NoRecordsContent>
+                </MudTable>
+
+            </MudPaper>
+
+        </MudItem>
+
+    </MudGrid>
+
+</MudContainer>
+@code {
+
+    private MudForm? _form;
+
+    private GestionsecretariaTns.Models.Service service = new();
+    private List<GestionsecretariaTns.Models.Service> services = new();
+
+    private string searchString = "";
+
+    private IEnumerable<GestionsecretariaTns.Models.Service> FilteredServices =>
+        string.IsNullOrWhiteSpace(searchString)
+            ? services
+            : services.Where(s =>
+                s.NomService.Contains(searchString, StringComparison.OrdinalIgnoreCase));
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerServices();
+    }
+
+    private async Task ChargerServices()
+    {
+        services = await ServiceService.GetAllAsync();
+    }
+    private bool loading = false;
+    private bool isEditMode = false;
+
+    private async Task SaveService()
+    {
+        await _form!.ValidateAsync();
+
+        if (!_form.IsValid)
+            return;
+
+        loading = true;
+
+        try
+        {
+            service.Utilisateur = Session.Username;
+
+            if (!isEditMode)
+            {
+                service.DateCreation = DateTime.Now;
+
+                bool existe = await ServiceService.ExistsAsync(service.NomService);
+
+                if (existe)
+                {
+                    Snackbar.Add("Ce service existe déjà.", Severity.Error);
+                    return;
+                }
+
+                await ServiceService.AddAsync(service);
+
+                Snackbar.Add("Service enregistré avec succès.", Severity.Success);
+            }
+            else
+            {
+                service.DateModification = DateTime.Now;
+
+                bool ok = await ServiceService.UpdateAsync(service);
+
+                if (!ok)
+                {
+                    Snackbar.Add("Ce service existe déjà.", Severity.Error);
+                    return;
+                }
+
+                Snackbar.Add("Service modifié avec succès.", Severity.Success);
+            }
+
+            await ChargerServices();
+
+            await ResetForm();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task EditService(int id)
+    {
+        var s = await ServiceService.GetByIdAsync(id);
+
+        if (s == null)
+            return;
+
+        service = new GestionsecretariaTns.Models.Service
+        {
+            Id = s.Id,
+            NomService = s.NomService,
+            Description = s.Description,
+            Utilisateur = s.Utilisateur,
+            DateCreation = s.DateCreation,
+            DateModification = s.DateModification
+        };
+
+        isEditMode = true;
+    }
+
+    private async Task DeleteService(int id)
+    {
+        bool confirm = await JS.InvokeAsync<bool>(
+            "confirm",
+            "Voulez-vous vraiment supprimer ce service ?");
+
+        if (!confirm)
+            return;
+
+        await ServiceService.DeleteAsync(id);
+        
+        await ChargerServices();
+
+        Snackbar.Add("Service supprimé avec succès.", Severity.Success);
+    }
+
+    private async Task ResetForm()
+    {
+        service = new GestionsecretariaTns.Models.Service();
+
+        isEditMode = false;
+
+        loading = false;
+
+        if (_form != null)
+            await _form.ResetAsync();
+    }
+}
+<style>
+
+    .client-page {
+        min-height: 100vh;
+        background: #f5f7fb;
+    }
+
+    .header-card {
+        border-radius: 18px;
+
+    }
+
+    .form-card {
+        border-radius: 18px;
+    }
+
+    .mud-table thead,
+    .mud-table thead th {
+        background: #4f46e5 !important;
+        color: white !important;
+        font-weight: 600;
+    }
+</style>

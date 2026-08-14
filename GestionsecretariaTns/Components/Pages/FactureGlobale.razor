@@ -1,0 +1,239 @@
+﻿@page "/facture-globale"
+@using MudBlazor
+@using GestionsecretariaTns.Models
+@using Microsoft.EntityFrameworkCore
+@using QRCoder
+@inject IDbContextFactory<GestionsecretariaTns.Data.ApplicationDbContext> ContextFactory
+@inject IJSRuntime JS
+
+<MudPaper Elevation="3" Class="pa-6 mb-4 no-print">
+    <div class="d-flex gap-4 align-center">
+        <MudAutocomplete T="Client" Label="Rechercher un client" Value="SelectedClient" ValueChanged="OnClientSelected"
+                         SearchFunc="SearchClients" ToStringFunc="GetClientDisplayName"
+                         Variant="Variant.Outlined" Margin="Margin.Dense" Class="flex-grow-1" />
+        <MudDatePicker Label="Date Début" @bind-Date="DateDebut" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        <MudDatePicker Label="Date Fin" @bind-Date="DateFin" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ChargerFacture">CHARGER</MudButton>
+    </div>
+</MudPaper>
+
+@if (Charge && SelectedClient != null)
+{
+    <div id="section-reçu" class="facture-page">
+        <div class="facture-header">
+            <div style="font-size: 9px;">
+                <b>CONCEPTION DES LOGICIELS INFORMATIQUES</b><br />
+                - Logiciel de gestion de la pharmacie<br />- Logiciel de gestion de l'Hôtel<br />
+                <i>N.B: Le logiciel est conçu selon les besoins du client</i>
+            </div>
+            <div style="text-align: center;">
+                <img src="images/Logo_Thierry.jpg" style="width: 80px;" /><br />
+                <b>SECRETARIAT PUBLIC</b>
+            </div>
+            <div style="font-size: 9px; text-align: right;">
+                <b>IMPRESSION & MATERIELS DE BUREAU</b><br />
+                - Impression en couleur - Plastification<br />- Photocopies - Scanning<br />- Cartes de visites
+            </div>
+        </div>
+
+        <hr style="border: 1px solid red; margin: 10px 0;" />
+
+        <div style="display: flex; justify-content: space-between; border: 1px solid #000; padding: 10px; margin-bottom: 10px;">
+            <div style="flex: 1;">
+                <b>Date :</b> @DateTime.Now.ToString("dd/MM/yyyy")<br />
+                <b>A. Vendeur :</b> Thierry Niyongabire<br />
+                <b>Centre Fiscal:</b> Ressort Center-EST<br />
+                <b>NIF :</b> 4001712845<br />
+                <b>Province/Commune:</b> Gitega<br />
+                <b>Assujetti à la TVA:</b> Oui [ ] Non [X]
+            </div>
+            <div style="flex: 1; border-left: 1px solid #000; padding-left: 10px;">
+                <b>Facture No :</b> 01126<br />
+                <b>Client :</b> @SelectedClient.Nom @SelectedClient.Prenom<br />
+                <b>Tél Client :</b> @SelectedClient.Telephone<br />
+                <b>NIF Client :</b> @SelectedClient.NIF<br />
+                <b>Résidence :</b> Gitega
+            </div>
+        </div>
+
+        <table class="table-custom">
+            <thead><tr><th>N°</th><th>Service</th><th>Qté</th><th>P.U</th><th>Total</th></tr></thead>
+            <tbody>
+                @{
+                    int i = 1;
+                }
+                @foreach (var item in ListDettes)
+                {
+                    <tr><td>@(i++)</td><td>@item.Service?.NomService</td><td>@item.Quantite</td><td>@item.PrixUnitaire.ToString("N0")</td><td>@item.PrixTotal.ToString("N0")</td></tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="facture-footer">
+            <div class="qr-container">
+                @if (!string.IsNullOrEmpty(QrCodeBase64))
+                {
+                    <img src="data:image/png;base64,@QrCodeBase64" style="width: 80px; height: 80px;" />
+                    <div style="font-size: 8px;">Scannez pour vérification de la facture TNS</div>
+                }
+            </div>
+
+            <div class="totals-container" style="text-align: right; font-weight: bold; width: 45%;">
+                <p>Total Dette Globale : <span style="color: red;">@TotalDette.ToString("N0") FBu</span></p>
+                <p>Total Versé (Cumulé) : <span>@TotalVerseGlobal.ToString("N0") FBu</span></p>
+                <hr style="border: 0.5px solid #000;" />
+                <p>Reste à Payer Global : <span style="color: red;">@ResteAPayer.ToString("N0") FBu</span></p>
+            </div>
+        </div>
+
+        <div style="margin-top: 30px; font-size: 9px; text-align: center; border-top: 1px dashed #000; padding-top: 10px;">
+            NIF: 4001712845 RC: 120116/21, Adresse: RN8 (GITEGA-RUTANA), En face de POSTE GITEGA, Compte N° 300521 ouvert à la CCEM, Compte N° 75490 ouvert à la Coopéc Gitega / Email: triyongabire@gmail.com
+        </div>
+    </div>
+
+    <div class="mt-4 no-print text-center">
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="ImprimerFacture">IMPRIMER LA FACTURE</MudButton>
+    </div>
+}
+
+<style>
+    .facture-page {
+        width: 100%;
+        max-width: 800px;
+        margin: auto;
+        padding: 20px;
+        background: white;
+        color: black;
+        border: 1px solid #000;
+    }
+
+    .facture-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+
+    .table-custom {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+    }
+
+        .table-custom th, .table-custom td {
+            border: 1px solid #000;
+            padding: 8px;
+            text-align: left;
+        }
+
+    .facture-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 20px;
+    }
+
+    .totals-container p {
+        margin: 5px 0;
+    }
+
+    @@media print {
+        .no-print {
+            display: none !important;
+        }
+
+        @@page {
+            margin: 1cm;
+        }
+
+        #section-reçu {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+        }
+
+        body * {
+            visibility: hidden;
+        }
+
+        #section-reçu, #section-reçu * {
+            visibility: visible;
+        }
+    }
+</style>
+
+
+@code {
+    // Variables d'état
+    private Client? SelectedClient;
+    private DateTime? DateDebut = DateTime.Today.AddMonths(-1);
+    private DateTime? DateFin = DateTime.Today;
+    private List<Dette> ListDettes = new();
+    private bool Charge = false;
+    private bool facturePretePourImpression = false;
+    private string QrCodeBase64 = "";
+
+    // Variables de calcul
+    private decimal TotalDette;
+    private decimal TotalVerseGlobal;
+    private decimal ResteAPayer;
+
+    private async Task ChargerFacture()
+    {
+        if (SelectedClient == null) return;
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        ListDettes = await context.Set<Dette>()
+            .Include(d => d.Service)
+            .Where(d => d.ClientId == SelectedClient.Id && d.DateDette >= DateDebut && d.DateDette <= DateFin)
+            .ToListAsync();
+
+        TotalDette = ListDettes.Sum(d => d.PrixTotal);
+
+        // Correction : utilisez ClientId dans le Where pour les paiements
+        TotalVerseGlobal = await context.Set<PaiementDette>()
+            .Where(p => p.Dette.ClientId == SelectedClient.Id)
+            .SumAsync(p => (decimal?)p.Montant) ?? 0;
+
+        ResteAPayer = TotalDette - TotalVerseGlobal;
+
+        GenerateQRCode();
+        Charge = true;
+    }
+
+    private async Task EnregistrerPaiementGroupre()
+    {
+        // 1. Logique d'enregistrement (votre code existant ici)
+
+        // 2. Mise à jour des variables après paiement
+        await ChargerFacture();
+
+        // 3. Force la mise à jour de l'interface
+        StateHasChanged();
+
+        facturePretePourImpression = true;
+    }
+
+    private void GenerateQRCode()
+    {
+        string qrText = $"Client: {SelectedClient?.Nom} | Total: {TotalDette} FBU | Reste: {ResteAPayer} FBU";
+        using QRCodeGenerator qrGenerator = new QRCodeGenerator();
+        using QRCodeData qrCodeData = qrGenerator.CreateQrCode(qrText, QRCodeGenerator.ECCLevel.Q);
+        using PngByteQRCode qrCode = new PngByteQRCode(qrCodeData);
+        QrCodeBase64 = Convert.ToBase64String(qrCode.GetGraphic(20));
+    }
+
+    private string GetClientDisplayName(Client? c) => c == null ? "" : $"{c.Nom} {c.Prenom}";
+
+    private async Task<IEnumerable<Client>> SearchClients(string value, CancellationToken ct)
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+        return await context.Set<Client>()
+            .Where(c => c.Nom.Contains(value) || c.Prenom.Contains(value))
+            .ToListAsync(ct);
+    }
+
+    private void OnClientSelected(Client client) => SelectedClient = client;
+
+    private async Task ImprimerFacture() => await JS.InvokeVoidAsync("window.print");
+}

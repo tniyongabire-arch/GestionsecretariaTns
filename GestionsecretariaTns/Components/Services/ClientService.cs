@@ -1,54 +1,111 @@
-﻿using Microsoft.EntityFrameworkCore;
-using GestionsecretariaTns.Data;
+﻿using GestionsecretariaTns.Data;
 using GestionsecretariaTns.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace GestionsecretariaTns.Services
 {
     public class ClientService
     {
-        private readonly ApplicationDbContext _context;
+        private readonly IDbContextFactory<ApplicationDbContext> _factory;
 
-        public ClientService(ApplicationDbContext context)
+        public ClientService(IDbContextFactory<ApplicationDbContext> factory)
         {
-            _context = context;
+            _factory = factory;
         }
 
-        public async Task<bool> AddClient(Client client)
+        // ============================
+        // LISTE DES CLIENTS
+        // ============================
+
+        public async Task<List<Client>> GetAllAsync()
         {
-            var existe = await _context.Clients
-                .AnyAsync(c => c.NIF == client.NIF);
+            await using var context = await _factory.CreateDbContextAsync();
 
-            if (existe)
-                return false;
-
-            _context.Clients.Add(client);
-            await _context.SaveChangesAsync();
-
-            return true;
+            return await context.Clients
+                .AsNoTracking()
+                .OrderByDescending(c => c.Id)
+                .ToListAsync();
         }
-        public async Task DeleteClientAsync(int id)
+
+        public async Task<List<Client>> GetAllClientsAsync()
         {
-            var client = await _context.Clients.FindAsync(id);
-
-            if (client == null)
-                return;
-
-            _context.Clients.Remove(client);
-            await _context.SaveChangesAsync();
+            return await GetAllAsync();
         }
-        public async Task<Client?> GetClientByIdAsync(int id)
+
+        // ============================
+        // RECHERCHE PAR ID
+        // ============================
+
+        public async Task<Client?> GetByIdAsync(int id)
         {
-            return await _context.Clients
+            await using var context = await _factory.CreateDbContextAsync();
+
+            return await context.Clients
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Id == id);
         }
 
-        public async Task UpdateClientAsync(Client client)
+        public async Task<Client?> GetClientByIdAsync(int id)
         {
-            var ancien = await _context.Clients.FindAsync(client.Id);
+            return await GetByIdAsync(id);
+        }
+
+        // ============================
+        // VERIFIER NIF
+        // ============================
+
+        public async Task<bool> ExistsAsync(string nif, int? id = null)
+        {
+            await using var context = await _factory.CreateDbContextAsync();
+
+            return await context.Clients.AnyAsync(c =>
+                c.NIF == nif &&
+                (!id.HasValue || c.Id != id.Value));
+        }
+
+        // ============================
+        // AJOUT
+        // ============================
+
+        public async Task<bool> AddAsync(Client client)
+        {
+            await using var context = await _factory.CreateDbContextAsync();
+
+            var existe = await context.Clients.AnyAsync(c => c.NIF == client.NIF);
+
+            if (existe)
+                return false;
+
+            context.Clients.Add(client);
+            await context.SaveChangesAsync();
+
+            return true;
+        }
+
+        public async Task<bool> AddClient(Client client)
+        {
+            return await AddAsync(client);
+        }
+
+        // ============================
+        // MODIFICATION
+        // ============================
+
+        public async Task<bool> UpdateAsync(Client client)
+        {
+            await using var context = await _factory.CreateDbContextAsync();
+
+            var existe = await context.Clients.AnyAsync(c =>
+                c.NIF == client.NIF &&
+                c.Id != client.Id);
+
+            if (existe)
+                return false;
+
+            var ancien = await context.Clients.FindAsync(client.Id);
 
             if (ancien == null)
-                return;
+                return false;
 
             ancien.Nom = client.Nom;
             ancien.Prenom = client.Prenom;
@@ -56,12 +113,66 @@ namespace GestionsecretariaTns.Services
             ancien.NIF = client.NIF;
             ancien.Adresse = client.Adresse;
 
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
+
+            return true;
         }
-        public async Task<List<Client>> GetAllClientsAsync()
+
+        public async Task UpdateClientAsync(Client client)
         {
-            return await _context.Clients
-                .OrderByDescending(c => c.Id)
+            await UpdateAsync(client);
+        }
+
+        // ============================
+        // SUPPRESSION
+        // ============================
+        public async Task DeleteAsync(int id)
+        {
+            await using var context = await _factory.CreateDbContextAsync();
+
+            var client = await context.Clients.FindAsync(id);
+
+            if (client == null)
+                return;
+
+            bool aDesDettes = await context.Dettes
+                .AnyAsync(d => d.ClientId == id);
+
+            if (aDesDettes)
+                throw new Exception("Impossible de supprimer ce client car il possède des dettes enregistrées.");
+
+            context.Clients.Remove(client);
+
+            await context.SaveChangesAsync();
+        }
+        public async Task DeleteClientAsync(int id)
+        {
+            await DeleteAsync(id);
+        }
+
+        // ============================
+        // RECHERCHE AUTOCOMPLETE
+        // ============================
+
+        public async Task<List<Client>> SearchAsync(string search)
+        {
+            await using var context = await _factory.CreateDbContextAsync();
+
+            if (string.IsNullOrWhiteSpace(search))
+                return new();
+
+            search = search.Trim();
+
+            return await context.Clients
+                .AsNoTracking()
+                .Where(c =>
+                    c.Nom.Contains(search) ||
+                    c.Prenom.Contains(search) ||
+                    c.Telephone.Contains(search) ||
+                    c.NIF.Contains(search))
+                .OrderBy(c => c.Nom)
+                .ThenBy(c => c.Prenom)
+                .Take(10)
                 .ToListAsync();
         }
     }

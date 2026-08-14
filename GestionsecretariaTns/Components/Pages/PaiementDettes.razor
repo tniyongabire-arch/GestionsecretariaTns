@@ -1,0 +1,591 @@
+﻿@page "/paiementdettes"
+@rendermode InteractiveServer
+
+@using GestionsecretariaTns.Models
+@using GestionsecretariaTns.Services
+@using MudBlazor
+@using QRCoder
+@using System.IO
+
+@* Résolution des ambiguïtés de types *@
+@using Color = MudBlazor.Color
+@using Size = MudBlazor.Size
+
+@inject ClientService ClientService
+@inject DetteService DetteService
+@inject PaiementDetteService PaiementDetteService
+@inject UserSessionService Session
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4 px-4 no-print">
+
+    @* HEADER SECTION *@
+    <MudPaper Elevation="1" Class="pa-5 mb-6 rounded-lg d-flex justify-space-between align-center" Style="border-left: 6px solid var(--mud-palette-success);">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+            <MudAvatar Size="Size.Large" Color="Color.Success" Variant="Variant.Filled">
+                <MudIcon Icon="@Icons.Material.Filled.Payments" Size="Size.Large" />
+            </MudAvatar>
+            <div>
+                <MudText Typo="Typo.h5" Class="font-weight-bold">Gestion des Paiements</MudText>
+                <MudText Typo="Typo.body2" Class="text-muted">Sélectionnez les dettes/services pour les encaisser sur une seule facture pro.</MudText>
+            </div>
+        </MudStack>
+    </MudPaper>
+
+    <MudGrid>
+        @* LEFT COLUMN: SEARCH & TRANSACTION FORM *@
+        <MudItem xs="12" md="@(dettesSelectionnees != null && dettesSelectionnees.Any() ? 5 : 12)">
+            <MudCard Elevation="1" Class="rounded-lg mb-4">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudIcon Icon="@Icons.Material.Filled.PersonSearch" Color="Color.Primary" />
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Sélection du Client</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent Class="pt-0">
+                    <MudAutocomplete T="Client"
+                                     Label="Rechercher un client..."
+                                     Variant="Variant.Outlined"
+                                     Value="@selectedClient"
+                                     ValueChanged="OnClientChanged"
+                                     SearchFunc="SearchClients"
+                                     ToStringFunc="@(c => c == null ? string.Empty : $"{c.Nom} {c.Prenom}")"
+                                     ResetValueOnEmptyText="true"
+                                     CoerceText="true"
+                                     Clearable="true"
+                                     Immediate="true"
+                                     AdornmentIcon="@Icons.Material.Filled.Search"
+                                     AdornmentColor="Color.Primary"
+                                     FullWidth="true" />
+                </MudCardContent>
+            </MudCard>
+
+            @* TRANSACTION FORM FOR SELECTED ITEMS *@
+            @if (dettesSelectionnees != null && dettesSelectionnees.Any())
+            {
+                <MudCard Elevation="3" Class="rounded-lg border-solid border-2 mud-border-success mb-4">
+                    <MudCardHeader Style="background-color: var(--mud-palette-success-hover);">
+                        <CardHeaderAvatar>
+                            <MudIcon Icon="@Icons.Material.Filled.PointOfSale" Color="Color.Success" />
+                        </CardHeaderAvatar>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Formulaire d'Encaissement</MudText>
+                            <MudText Typo="Typo.caption">@dettesSelectionnees.Count service(s) sélectionné(s)</MudText>
+                        </CardHeaderContent>
+                    </MudCardHeader>
+
+                    <MudCardContent Class="pa-4">
+                        <div class="d-flex justify-space-between align-center pa-3 mb-4 rounded bg-light-green">
+                            <MudText Typo="Typo.body1" Class="font-weight-medium">Total à payer :</MudText>
+                            <MudText Typo="Typo.h6" Color="Color.Success" Class="font-weight-bold">@TotalResteAPayerSelectionne.ToString("N0") FBu</MudText>
+                        </div>
+
+                        <MudStack Spacing="3">
+                            <MudNumericField T="decimal"
+                                             Label="Montant total versé (FBu)"
+                                             @bind-Value="montantPaye"
+                                             Variant="Variant.Outlined"
+                                             Format="N0"
+                                             Min="1"
+                                             HideSpinButtons="true"
+                                             FullWidth="true" />
+
+                            <MudSelect T="string" Label="Mode de paiement" Variant="Variant.Outlined" @bind-Value="modePaiement">
+                                <MudSelectItem Value="@("Cash")">Cash</MudSelectItem>
+                                <MudSelectItem Value="@("Lumicash")">Lumicash</MudSelectItem>
+                                <MudSelectItem Value="@("Ecocash")">Ecocash</MudSelectItem>
+                                <MudSelectItem Value="@("PesaFlash")">PesaFlash</MudSelectItem>
+                                <MudSelectItem Value="@("Virement Bancaire")">Virement Bancaire</MudSelectItem>
+                            </MudSelect>
+
+                            @if (modePaiement != "Cash")
+                            {
+                                <MudTextField T="string" Label="Référence / ID de Transaction" @bind-Value="referenceTransaction" Variant="Variant.Outlined" Required="true" />
+                            }
+
+                            <MudTextField T="string" Label="Observation" @bind-Value="observation" Variant="Variant.Outlined" Lines="2" />
+                        </MudStack>
+                    </MudCardContent>
+
+                    <MudCardActions Class="pa-4 pt-0 justify-end">
+                        <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="AnnulerSelection">Annuler</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.Save" OnClick="EnregistrerPaiementGroupre">Enregistrer le Paiement</MudButton>
+                    </MudCardActions>
+                </MudCard>
+            }
+
+            @* BOUTON IMPRIMER FACTURE *@
+            @if (facturePretePourImpression && selectedClient != null && paiementsEffectuesPourFacture != null && paiementsEffectuesPourFacture.Any())
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" StartIcon="@Icons.Material.Filled.Print" OnClick="ImprimerFacture" Class="py-3">
+                    Imprimer la Facture Globale
+                </MudButton>
+            }
+        </MudItem>
+
+        @* RIGHT COLUMN: DEBTS LIST *@
+        @if (selectedClient != null)
+        {
+            <MudItem xs="12" md="@(dettesSelectionnees != null && dettesSelectionnees.Any() ? 7 : 12)">
+                <MudCard Elevation="1" Class="rounded-lg">
+                    <MudCardHeader>
+                        <CardHeaderAvatar>
+                            <MudIcon Icon="@Icons.Material.Filled.ListAlt" Color="Color.Primary" />
+                        </CardHeaderAvatar>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Sélectionner les dettes à inclure : @selectedClient.Nom @selectedClient.Prenom</MudText>
+                        </CardHeaderContent>
+                    </MudCardHeader>
+
+                    <MudCardContent Class="pa-0">
+                        <MudTable Items="dettes" Hover="true" Striped="true" MultiSelection="true" @bind-SelectedItems="dettesSelectionnees" T="Dette" Elevation="0">
+                            <HeaderContent>
+                                <MudTh>Service</MudTh>
+                                <MudTh>Date</MudTh>
+                                <MudTh>Total</MudTh>
+                                <MudTh>Reste</MudTh>
+                                <MudTh>Statut</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd>@context.Service?.NomService</MudTd>
+                                <MudTd>@context.DateDette.ToString("dd/MM/yyyy")</MudTd>
+                                <MudTd>@context.PrixTotal.ToString("N0") FBu</MudTd>
+                                <MudTd Class="font-weight-bold text-danger">@context.ResteAPayer.ToString("N0") FBu</MudTd>
+                                <MudTd>
+                                    <MudChip T="string" Color="@(context.Statut == "Soldé" ? Color.Success : context.Statut == "Partiellement payé" ? Color.Warning : Color.Error)" Size="Size.Small" Variant="Variant.Text">
+                                        @context.Statut
+                                    </MudChip>
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+</MudContainer>
+
+@* --- SECTION FACTURE --- *@
+@if (facturePretePourImpression && selectedClient != null && paiementsEffectuesPourFacture != null && paiementsEffectuesPourFacture.Any())
+{
+    <div id="section-reçu" class="print-only-container">
+        <div class="facture-container">
+
+            @* EN-TÊTE TNS *@
+            <table class="w-100 table-no-border">
+                <tr>
+                    <td style="width: 42%; vertical-align: top; font-size: 9.5px; line-height: 1.3; color: #111;">
+                        <div style="font-weight: bold; font-size: 11px; margin-bottom: 3px; letter-spacing: -0.2px;">CONCEPTION DES LOGICIELS INFORMATIQUES</div>
+                        - Logiciel de gestion de la pharmacie<br />
+                        - Logiciel de gestion de l'Hôtel<br />
+                        - Logiciel de gestion de la boulangerie<br />
+                        - Logiciel de gestion des secrétariats<br />
+                        <span style="font-size:8.5px; font-style:italic; color:#444;">N.B: Le logiciel est conçu selon les besoins du client</span>
+                    </td>
+                    <td style="width: 22%; text-align: center; vertical-align: middle; padding: 0 5px;">
+                        <img src="images/Logo_Thierry.jpg" alt="TN's" style="max-width: 90px; height: auto; display: block; margin: 0 auto 2px auto;" />
+                        <div style="font-size: 8.5px; font-weight: bold; letter-spacing: 1px; color: #000;">SECRETARIAT PUBLIC</div>
+                    </td>
+                    <td style="width: 36%; vertical-align: top; font-size: 9.5px; line-height: 1.3; text-align: left; padding-left: 10px; color: #111;">
+                        <div style="font-weight: bold; font-size: 11px; margin-bottom: 3px; letter-spacing: -0.2px;">IMPRESSION & MATERIELS DE BUREAU</div>
+                        - Impression en couleur &nbsp; - Plastification<br />
+                        - Photocopies &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Scanning<br />
+                        - Cartes de visites &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Badges (PVC)<br />
+                        - Dépliants &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Fiches<br />
+                        - Cartes de Mariage &nbsp;&nbsp;&nbsp;&nbsp; - Bons de soins<br />
+                        - Cartes d'invitation &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Faire part<br />
+                        - Certificats &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Ordonnance Médicale<br />
+                        - Reliure des livres &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Facturiers
+                    </td>
+                </tr>
+            </table>
+
+            @* UMURONGO MU UTUKU (RED LINE) *@
+            <div style="border-top: 2px solid #ff0000; margin: 8px 0;"></div>
+
+            @* CADRE CLIENT / VENDEUR *@
+            <table class="w-100 table-cadre-unique" style="font-size: 11.5px; line-height: 1.5;">
+                <tr>
+                    <td style="width: 50%; vertical-align: top; border-right: 1px solid #000; padding: 8px;">
+                        <b>Date :</b> @DateTime.Now.ToString("dd/MM/yyyy")<br />
+                        <b>A. Vendeur :</b> Thierry Niyongabire<br />
+                        Centre Fiscal: Ressort Center-EST<br />
+                        <b>NIF :</b> 4001712845<br />
+                        Province/Commune: Gitega<br />
+                        Assujetti à la TVA: Oui <span style="border: 1px solid #000; padding: 0 4px; font-size:10px;">&nbsp;</span> &nbsp; Non <span style="border: 1px solid #000; padding: 0 3px; font-size:10px; font-weight:bold;">X</span>
+                    </td>
+                    <td style="width: 50%; vertical-align: top; padding: 8px; background-color: #fdfdfd;">
+                        <div style="font-weight: bold; margin-bottom: 4px; font-size: 12px; border-bottom: 1px dashed #ccc; padding-bottom: 2px;">Facture No: @FactureNumeroRef</div>
+                        <b>Client :</b> @selectedClient?.Nom @selectedClient?.Prenom<br />
+                        <b>Tél Client :</b> @(string.IsNullOrEmpty(selectedClient?.Telephone) ? "........................" : selectedClient?.Telephone)<br />
+                        <b>NIF Client :</b> @(string.IsNullOrEmpty(selectedClient?.NIF) ? "........................" : selectedClient?.NIF)<br />
+                        <b>Résidence :</b> Gitega
+                    </td>
+                </tr>
+            </table>
+
+            <br />
+
+            @* TABLEAU DES ARTICLES *@
+            <table class="table-facture-sheet">
+                <thead>
+                    <tr>
+                        <th style="width: 6%; text-align: center;">N°</th>
+                        <th style="width: 52%; text-align: left;">Nature de l'article ou service</th>
+                        <th style="width: 10%; text-align: center;">Qté</th>
+                        <th style="width: 14%; text-align: right;">P.U (FBu)</th>
+                        <th style="width: 18%; text-align: right; color: #000000;">PV-HTVA</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        int Index = 1;
+                    }
+                    @foreach (var item in paiementsEffectuesPourFacture)
+                    {
+                        <tr>
+                            <td style="text-align: center;">@Index</td>
+                            <td style="text-align: left; font-weight: 500;">@item.NomService</td>
+                            <td style="text-align: center;">@item.Quantite</td>
+                            <td style="text-align: right;">@item.PrixUnitaire.ToString("N0")</td>
+                            <td style="text-align: right; font-weight: bold; color: #000000;">@item.DetteResteAPayerInitiale.ToString("N0")</td>
+                        </tr>
+                        Index++;
+                    }
+                </tbody>
+            </table>
+
+            @* TOTAL & QR CODE FINAUX *@
+            <table class="w-100 table-no-border" style="margin-top: 12px;">
+                <tr>
+                    <td style="width: 40%; vertical-align: middle; text-align: left;">
+                        @if (!string.IsNullOrEmpty(qrCodeBase64))
+                        {
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <img src="data:image/png;base64,@qrCodeBase64" alt="QR Code" style="width: 75px; height: 75px;" />
+                                <span style="font-size: 9px; color: #333; font-family: Arial, sans-serif; line-height: 1.2;">Scannez pour<br />vérification de<br />la facture TNS</span>
+                            </div>
+                        }
+                    </td>
+                    <td style="width: 60%; vertical-align: top;">
+                        <table style="width: 100%; font-size: 12px; line-height: 1.7;">
+                            <tr>
+                                <td style="text-align: right; color:#555;">Total Dette Globale :</td>
+                                <td style="text-align: right; width: 45%; font-weight: bold; color: #dc3545;">@TotalDetteInitialeGlobale.ToString("N0") FBu</td>
+                            </tr>
+                            <tr>
+                                <td style="text-align: right; font-weight: bold;">Total Versé (Ayo Atanze ubu) :</td>
+                                <td style="text-align: right; font-weight: bold; border-bottom: 1px solid #000; background-color:#f5f5f5; padding: 2px 4px;">@TotalVerseSurFacture.ToString("N0") FBu</td>
+                            </tr>
+                            <tr style="font-size: 14px;">
+                                <td style="text-align: right;"><b>Reste à Payer Global (Ideni Ryasigaye) :</b></td>
+                                <td style="text-align: right; font-weight: bold; color: red;">@TotalResteAPayerGlobal.ToString("N0") FBu</td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+
+            <div style="margin-top: 25px; text-align: center; font-size: 9px; border-top: 1px dashed #000; padding-top: 6px; color: #333;">
+                NIF: 4001712845 RC: 120116/21, Adresse: RN8 (GITEGA-RUTANA), En face de POSTE GITEGA, Compte N° 300521<br />
+                ouvert à la CCEM, Compte N° 75490 ouvert à la Coopéc Gitega / Email: triyongabire<span>@@</span>gmail.com
+            </div>
+
+        </div>
+    </div>
+}
+
+<style>
+    .text-muted {
+        color: #6c757d;
+    }
+
+    .font-weight-bold {
+        font-weight: 700;
+    }
+
+    .font-weight-medium {
+        font-weight: 500;
+    }
+
+    .bg-light-green {
+        background-color: rgba(76, 175, 80, 0.08);
+    }
+
+    .text-danger {
+        color: #dc3545 !important;
+    }
+
+    .w-100 {
+        width: 100%;
+    }
+
+    .print-only-container {
+        display: none;
+    }
+
+    .facture-container {
+        width: 100%;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 20px;
+        background: #fff;
+        color: #000;
+        font-family: Arial, sans-serif;
+    }
+
+    .table-no-border {
+        border-collapse: collapse;
+        border: none;
+    }
+
+        .table-no-border td {
+            border: none;
+            padding: 3px;
+        }
+
+    .table-cadre-unique {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid #000;
+    }
+
+    .table-facture-sheet {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+    }
+
+        .table-facture-sheet th {
+            border: 1px solid #000;
+            background-color: #f2f2f2 !important;
+            padding: 6px 5px;
+            font-weight: bold;
+            font-size: 11.5px;
+        }
+
+        .table-facture-sheet td {
+            border: 1px solid #000;
+            padding: 6px 5px;
+            font-size: 11.5px;
+        }
+
+    @@media print {
+        @@page {
+            size: auto;
+            margin: 0mm;
+        }
+
+        body {
+            margin: 1.5cm;
+        }
+
+            body * {
+                visibility: hidden;
+            }
+
+        #section-reçu, #section-reçu * {
+            visibility: visible;
+        }
+
+        #section-reçu {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            display: block !important;
+        }
+
+        .print-only-container {
+            display: block !important;
+        }
+
+        .no-print {
+            display: none !important;
+        }
+    }
+</style>
+
+@code {
+    private Client? selectedClient;
+    private List<Dette> dettes = new();
+    private HashSet<Dette> dettesSelectionnees = new();
+
+    private decimal montantPaye;
+    private string observation = "";
+    private string modePaiement = "Cash";
+    private string referenceTransaction = "";
+
+    private List<FactureItemViewModel> paiementsEffectuesPourFacture = new();
+    private bool facturePretePourImpression = false;
+    private string qrCodeBase64 = "";
+    private string FactureNumeroRef = "";
+
+    private decimal TotalDetteInitialeGlobale = 0;
+    private decimal TotalVerseSurFacture = 0;
+    private decimal TotalResteAPayerGlobal = 0;
+
+    private decimal TotalResteAPayerSelectionne => dettesSelectionnees != null ? dettesSelectionnees.Sum(x => x.ResteAPayer) : 0;
+
+    private async Task<IEnumerable<Client>> SearchClients(string value, CancellationToken token)
+    {
+        if (ClientService == null) return Enumerable.Empty<Client>();
+        return await ClientService.SearchAsync(value);
+    }
+
+    private async Task OnClientChanged(Client? client)
+    {
+        selectedClient = client;
+        facturePretePourImpression = false;
+        if (paiementsEffectuesPourFacture != null) paiementsEffectuesPourFacture.Clear();
+        AnnulerSelection();
+
+        if (client == null || DetteService == null)
+        {
+            dettes.Clear();
+            return;
+        }
+
+        var zose = await DetteService.GetByClientAsync(client.Id);
+        dettes = zose.Where(d => d.Statut != "Soldé").ToList();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void AnnulerSelection()
+    {
+        if (dettesSelectionnees != null) dettesSelectionnees.Clear();
+        montantPaye = 0;
+        observation = "";
+        modePaiement = "Cash";
+        referenceTransaction = "";
+    }
+
+    private async Task EnregistrerPaiementGroupre()
+    {
+        if (dettesSelectionnees == null || !dettesSelectionnees.Any() || selectedClient == null) return;
+
+        if (montantPaye <= 0 || montantPaye > TotalResteAPayerSelectionne)
+        {
+            Snackbar.Add($"Le montant doit être compris entre 1 et {TotalResteAPayerSelectionne:N0} FBu.", Severity.Warning);
+            return;
+        }
+
+        if (modePaiement != "Cash" && string.IsNullOrWhiteSpace(referenceTransaction))
+        {
+            Snackbar.Add("La référence de transaction est obligatoire.", Severity.Warning);
+            return;
+        }
+
+        string observationFinale = modePaiement != "Cash" ? $"[Réf: {referenceTransaction}] " + observation : observation;
+
+        decimal montantAChaqueDette = montantPaye;
+        if (paiementsEffectuesPourFacture != null) paiementsEffectuesPourFacture.Clear();
+
+        TotalDetteInitialeGlobale = dettesSelectionnees.Sum(d => d.ResteAPayer);
+        TotalVerseSurFacture = montantPaye;
+
+        foreach (var det in dettesSelectionnees.OrderBy(d => d.DateDette))
+        {
+            int qteReelle = det.Quantite > 0 ? det.Quantite : 1;
+            decimal puReste = det.ResteAPayer / qteReelle;
+
+            if (paiementsEffectuesPourFacture != null)
+            {
+                paiementsEffectuesPourFacture.Add(new FactureItemViewModel
+                {
+                    NomService = det.Service?.NomService ?? "Service Rendu",
+                    Quantite = qteReelle,
+                    PrixUnitaire = puReste,
+                    DetteResteAPayerInitiale = det.ResteAPayer
+                });
+            }
+
+            if (montantAChaqueDette > 0 && PaiementDetteService != null)
+            {
+                decimal aPayerPourCetteDette = Math.Min(montantAChaqueDette, det.ResteAPayer);
+
+                var paiement = new PaiementDette
+                {
+                    DetteId = det.Id,
+                    Montant = aPayerPourCetteDette,
+                    DatePaiement = DateTime.Now,
+                    ModePaiement = modePaiement,
+                    Observation = observationFinale,
+                    UserId = Session != null && Session.UserId != 0 ? Session.UserId : 1
+                };
+
+                var userName = Session != null ? Session.FullName : "System";
+                var resultat = await PaiementDetteService.AddAsync(paiement, userName);
+                if (resultat && string.IsNullOrEmpty(FactureNumeroRef))
+                {
+                    FactureNumeroRef = paiement.Id.ToString("D5");
+                }
+
+                montantAChaqueDette -= aPayerPourCetteDette;
+            }
+        }
+
+        if (string.IsNullOrEmpty(FactureNumeroRef))
+        {
+            FactureNumeroRef = DateTime.Now.ToString("fffss");
+        }
+
+        if (DetteService != null)
+        {
+            var zoseZasigaye = await DetteService.GetByClientAsync(selectedClient.Id);
+            dettes = zoseZasigaye.Where(d => d.Statut != "Soldé").ToList();
+            TotalResteAPayerGlobal = zoseZasigaye.Sum(d => d.ResteAPayer);
+        }
+
+        GenererQRCodeGroupre(selectedClient);
+
+        facturePretePourImpression = true;
+        Snackbar.Add($"Paiement enregistré avec succès !", Severity.Success);
+
+        AnnulerSelection();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ImprimerFacture()
+    {
+        if (JS == null) return;
+        await Task.Delay(150);
+        await JS.InvokeVoidAsync("window.print");
+        facturePretePourImpression = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void GenererQRCodeGroupre(Client c)
+    {
+        if (c == null) return;
+        string infoFacture = $"TNS FACTURE\n" +
+                             $"Vendeur: Thierry Niyongabire\n" +
+                             $"Client: {c.Nom} {c.Prenom}\n" +
+                             $"Total Recu: {TotalVerseSurFacture:N0} FBu\n" +
+                             $"Date: {DateTime.Now:dd/MM/yyyy}\n" +
+                             $"Secretariat TNS Gitega";
+
+        using (QRCodeGenerator qrGenerator = new QRCodeGenerator())
+        {
+            using (QRCodeData qrCodeData = qrGenerator.CreateQrCode(infoFacture, QRCodeGenerator.ECCLevel.Q))
+            {
+                using (PngByteQRCode qrCode = new PngByteQRCode(qrCodeData))
+                {
+                    byte[] qrCodeBytes = qrCode.GetGraphic(20);
+                    qrCodeBase64 = Convert.ToBase64String(qrCodeBytes);
+                }
+            }
+        }
+    }
+
+    public class FactureItemViewModel
+    {
+        public string NomService { get; set; } = "";
+        public int Quantite { get; set; }
+        public decimal PrixUnitaire { get; set; }
+        public decimal DetteResteAPayerInitiale { get; set; }
+    }
+}

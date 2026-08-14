@@ -1,0 +1,84 @@
+﻿@page "/revenus-rapports"
+@using MudBlazor
+@using GestionsecretariaTns.Models
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<GestionsecretariaTns.Data.ApplicationDbContext> ContextFactory
+
+<div class="pa-6">
+    <MudText Typo="Typo.h3" Class="font-weight-bold mb-6" Style="color: #0f172a;">Rapport des Revenus et Recettes</MudText>
+
+    <!-- Igice cyo guhitamo amatariki (Filtre par dates) -->
+    <MudCard Elevation="2" Class="pa-4 mb-6">
+        <MudGrid AlignItems="Center">
+            <MudItem xs="12" sm="4">
+                <MudDatePicker Label="Kuva ku italiki (Date Début)" @bind-Date="dateDebut" Variant="Variant.Outlined" Editable="true" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudDatePicker Label="Kugeza ku italiki (Date Fin)" @bind-Date="dateFin" Variant="Variant.Outlined" Editable="true" />
+            </MudItem>
+            <MudItem xs="12" sm="4" Class="d-flex align-center">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FiltrerParDates" StartIcon="@Icons.Material.Filled.FilterList" Class="full-width">
+                    Shakisha (Filtrer)
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudCard>
+
+    <!-- Agace kerekana raporo y'amafaranga yinjiye muri ayo matariki -->
+    <MudCard Elevation="3" Class="pa-4">
+        <MudCardContent>
+            <MudText Typo="Typo.h5" Class="mb-4" Color="Color.Primary">
+                Rapport des Recettes du @dateDebut?.ToString("dd/MM/yyyy") au @dateFin?.ToString("dd/MM/yyyy")
+            </MudText>
+            <MudText Typo="Typo.subtitle1" Class="mb-4">
+                Total Global des Revenus : <b>@TotalRevenus.ToString("N0") FBu</b>
+            </MudText>
+
+            <MudTable Items="@PaiementsFiltres" Dense="true" Hover="true">
+                <HeaderContent>
+                    <MudTh>Date et Heure</MudTh>
+                    <MudTh>Référence Dossier (Dette)</MudTh>
+                    <MudTh Style="text-align:right">Montant Perçu</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>@context.DatePaiement.ToString("dd/MM/yyyy HH:mm")</MudTd>
+                    <MudTd>Dette #@context.DetteId</MudTd>
+                    <MudTd Style="text-align:right">@context.Montant.ToString("N0") FBu</MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudCardContent>
+    </MudCard>
+</div>
+
+@code {
+    private DateTime? dateDebut = DateTime.Today.AddDays(-30);
+    private DateTime? dateFin = DateTime.Today;
+
+    private List<PaiementDette> PaiementsFiltres = new();
+    private decimal TotalRevenus => PaiementsFiltres.Sum(p => p.Montant);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await FiltrerParDates();
+    }
+
+    private async Task FiltrerParDates()
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        var query = context.Set<PaiementDette>().AsQueryable();
+
+        if (dateDebut.HasValue)
+        {
+            query = query.Where(p => p.DatePaiement.Date >= dateDebut.Value.Date);
+        }
+
+        if (dateFin.HasValue)
+        {
+            query = query.Where(p => p.DatePaiement.Date <= dateFin.Value.Date);
+        }
+
+        PaiementsFiltres = await query.OrderByDescending(p => p.DatePaiement).ToListAsync();
+        StateHasChanged();
+    }
+}

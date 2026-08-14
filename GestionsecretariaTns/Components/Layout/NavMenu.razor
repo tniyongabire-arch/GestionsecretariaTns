@@ -1,21 +1,21 @@
 ﻿@using MudBlazor
 
 <div class="sidebar">
-
+    <!-- Igice cya Logo n'Amazina -->
     <div class="logo-section">
-
-        <MudIcon Icon="@Icons.Material.Filled.Business"
-                 Size="Size.Large"
-                 Class="logo-icon" />
-
-        <div class="logo-text">
-            TN'S SECRETARIAT
+        <img src="images/Logo_Thierry.jpg" alt="TNS Logo" class="login-logo-img" style="width: 40px; height: 40px; object-fit: contain; border-radius: 8px;" />
+        <div class="d-flex flex-column">
+            <MudText Typo="Typo.subtitle2" Class="font-weight-bold text-white" Style="line-height: 1.1;">
+                TN'S
+            </MudText>
+            <MudText Typo="Typo.h6" Class="font-weight-bold text-white" Style="line-height: 1.1;">
+                SECRETARIAT
+            </MudText>
         </div>
-
     </div>
 
+    <!-- Igice cya Menu zose -->
     <div class="menu-section">
-
         <NavLink href="/dashboard" class="menu-link">
             <MudIcon Icon="@Icons.Material.Filled.Dashboard" />
             <span>Dashboard</span>
@@ -23,17 +23,47 @@
 
         <NavLink href="/Clients" class="menu-link">
             <MudIcon Icon="@Icons.Material.Filled.People" />
-            <span>Clients</span>
+            <span>Ajouter Clients</span>
+        </NavLink>
+
+        <NavLink href="/services" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.BusinessCenter" />
+            <span>Ajouter Services</span>
         </NavLink>
 
         <NavLink href="/dettes" class="menu-link">
             <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" />
-            <span>Dettes</span>
+            <span>Vente à Crédit</span>
         </NavLink>
 
-        <NavLink href="/paiements" class="menu-link">
+        <NavLink href="/depenses" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.MoneyOff" />
+            <span>Dépenses</span>
+        </NavLink>
+
+        <NavLink href="/paiementdettes" class="menu-link">
             <MudIcon Icon="@Icons.Material.Filled.Payments" />
             <span>Paiements</span>
+        </NavLink>
+
+        <NavLink href="/facture-globale" class="menu-link" Match="NavLinkMatch.All">
+            <MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Style="color: #FBBF24;" />
+            <span style="color: #FBBF24; font-weight: bold;">Facture Globale</span>
+        </NavLink>
+
+        <NavLink href="/depenses-rapports" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.Assessment" />
+            <span>Rapports Dépenses</span>
+        </NavLink>
+
+        <NavLink href="/revenus-rapports" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.TrendingUp" />
+            <span>Rapports Revenus</span>
+        </NavLink>
+
+        <NavLink href="/comptabilite-globale" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" />
+            <span>Comptabilité Globale</span>
         </NavLink>
 
         <NavLink href="/rapports" class="menu-link">
@@ -41,63 +71,43 @@
             <span>Rapports</span>
         </NavLink>
 
-        <NavLink href="/users" class="menu-link">
-            <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" />
-            <span>Utilisateurs</span>
+        <NavLink href="/historique-paiements" class="menu-link">
+            <MudIcon Icon="@Icons.Material.Filled.History" />
+            <span>Historique de Paiements</span>
         </NavLink>
-
     </div>
-
-    <div class="logout-section">
-
-        <NavLink href="/" class="menu-link logout-link">
-            <MudIcon Icon="@Icons.Material.Filled.Logout" />
-            <span>Déconnexion</span>
-        </NavLink>
-
-    </div>
-
 </div>
 
 <style>
-
     .sidebar {
         height: 100vh;
         width: 260px;
-        background: linear-gradient(180deg,#0F172A,#1E3A8A,#312E81);
+        background: linear-gradient(180deg, #0F172A, #1E3A8A, #312E81);
         display: flex;
         flex-direction: column;
         color: white;
     }
 
     .logo-section {
-        padding: 25px 20px;
+        padding: 20px 16px;
         display: flex;
         align-items: center;
         gap: 12px;
-        border-bottom: 1px solid rgba(255,255,255,0.1);
-    }
-
-    .logo-icon {
-        color: #60A5FA;
-    }
-
-    .logo-text {
-        font-size: 20px;
-        font-weight: bold;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     }
 
     .menu-section {
         flex: 1;
         padding: 15px;
+        overflow-y: auto;
     }
 
     .menu-link {
         display: flex;
         align-items: center;
         gap: 15px;
-        padding: 14px 16px;
-        margin-bottom: 10px;
+        padding: 12px 16px;
+        margin-bottom: 8px;
         border-radius: 12px;
         color: white !important;
         text-decoration: none !important;
@@ -105,26 +115,12 @@
     }
 
         .menu-link:hover {
-            background: rgba(255,255,255,0.15);
+            background: rgba(255, 255, 255, 0.15);
             transform: translateX(5px);
         }
 
         .menu-link.active {
-            background: rgba(255,255,255,0.20);
+            background: rgba(255, 255, 255, 0.20);
             font-weight: bold;
         }
-
-    .logout-section {
-        padding: 15px;
-        border-top: 1px solid rgba(255,255,255,0.1);
-    }
-
-    .logout-link {
-        background: rgba(220,38,38,.25);
-    }
-
-        .logout-link:hover {
-            background: rgba(220,38,38,.40);
-        }
-
 </style>

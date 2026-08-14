@@ -1,0 +1,136 @@
+﻿@page "/depenses"
+@rendermode InteractiveServer
+
+@using GestionsecretariaTns.Models
+@using GestionsecretariaTns.Services
+@using MudBlazor
+
+@inject DepenseService DepenseService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4 px-4">
+
+    <MudPaper Elevation="1" Class="pa-5 mb-6 rounded-lg d-flex justify-space-between align-center" Style="border-left: 6px solid var(--mud-palette-error);">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+            <MudAvatar Size="Size.Large" Color="Color.Error" Variant="Variant.Filled">
+                <MudIcon Icon="@Icons.Material.Filled.MoneyOff" Size="Size.Large" />
+            </MudAvatar>
+            <div>
+                <MudText Typo="Typo.h5" Class="font-weight-bold">Gestion des Dépenses</MudText>
+                <MudText Typo="Typo.body2" Class="text-muted">Enregistrez et suivez toutes les sorties d'argent.</MudText>
+            </div>
+        </MudStack>
+    </MudPaper>
+
+    <MudGrid>
+        @* FORMULAIRE YO KWANDIKA DÉPENSE *@
+        <MudItem xs="12" md="4">
+            <MudCard Elevation="1" Class="rounded-lg">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Nouvelle Dépense</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudStack Spacing="3">
+                        <MudTextField T="string" Label="Motif / Description" @bind-Value="nouvelleDepense.Motif" Variant="Variant.Outlined" Required="true" />
+                        <MudNumericField T="decimal" Label="Montant (FBu)" @bind-Value="nouvelleDepense.Montant" Variant="Variant.Outlined" Format="N0" Min="1" HideSpinButtons="true" />
+                        <MudTextField T="string" Label="Catégorie" @bind-Value="nouvelleDepense.Categorie" Variant="Variant.Outlined" />
+                        <MudDatePicker Label="Date" @bind-Date="dateDepense" Variant="Variant.Outlined" />
+                    </MudStack>
+                </MudCardContent>
+                <MudCardActions Class="pa-4 pt-0">
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" FullWidth="true" StartIcon="@Icons.Material.Filled.Add" OnClick="EnregistrerDepense">
+                        Enregistrer la Dépense
+                    </MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+
+        @* URUTONDE RWA DÉPENSES ZOSE *@
+        <MudItem xs="12" md="8">
+            <MudCard Elevation="1" Class="rounded-lg">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Historique de Toutes les Dépenses</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent Class="pa-0">
+                    <MudTable Items="depensesList" Hover="true" Striped="true" Dense="true" Elevation="0">
+                        <HeaderContent>
+                            <MudTh>Date</MudTh>
+                            <MudTh>Motif</MudTh>
+                            <MudTh>Catégorie</MudTh>
+                            <MudTh>Montant</MudTh>
+                            <MudTh Style="text-align: right;">Action</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.DateDepense.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd>@context.Motif</MudTd>
+                            <MudTd>
+                                <MudChip T="string" Size="Size.Small" Color="Color.Default">@context.Categorie</MudChip>
+                            </MudTd>
+                            <MudTd Class="font-weight-bold text-error">@context.Montant.ToString("N0") FBu</MudTd>
+                            <MudTd Style="text-align: right;">
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="() => SupprimerDepense(context.Id)" />
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private List<Depense> depensesList = new();
+    private Depense nouvelleDepense = new() { Montant = 0 };
+    private DateTime? dateDepense = DateTime.Now;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDepenses();
+    }
+
+    private async Task LoadDepenses()
+    {
+        depensesList = await DepenseService.GetAllAsync();
+    }
+
+    private async Task EnregistrerDepense()
+    {
+        if (string.IsNullOrWhiteSpace(nouvelleDepense.Motif) || nouvelleDepense.Montant <= 0)
+        {
+            Snackbar.Add("Andika neza ibisobanuro n'amafaranga arenze 0.", Severity.Warning);
+            return;
+        }
+
+        if (dateDepense.HasValue)
+        {
+            nouvelleDepense.DateDepense = dateDepense.Value;
+        }
+
+        bool success = await DepenseService.AddAsync(nouvelleDepense);
+        if (success)
+        {
+            Snackbar.Add("Dépense yanditswe neza!", Severity.Success);
+            nouvelleDepense = new Depense() { Montant = 0 };
+            dateDepense = DateTime.Now;
+            await LoadDepenses();
+        }
+        else
+        {
+            Snackbar.Add("Habaye ikibazo mu kuyibika.", Severity.Error);
+        }
+    }
+
+    private async Task SupprimerDepense(int id)
+    {
+        bool success = await DepenseService.DeleteAsync(id);
+        if (success)
+        {
+            Snackbar.Add("Dépense yasibwe neza.", Severity.Success);
+            await LoadDepenses();
+        }
+    }
+}

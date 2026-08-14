@@ -1,0 +1,171 @@
+﻿@page "/comptabilite-globale"
+@using MudBlazor
+@using GestionsecretariaTns.Models
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<GestionsecretariaTns.Data.ApplicationDbContext> ContextFactory
+@inject IJSRuntime JS
+
+<style>
+    /* Igenamiterere ryo gucapa (Print Styling) */
+    @@media print {
+        body {
+            background: white !important;
+            margin: 1.6cm;
+            -webkit-print-color-adjust: exact;
+        }
+
+        .no-print {
+            display: none !important;
+        }
+
+        .print-container {
+            padding: 0 !important;
+            margin: 0 !important;
+            width: 100% !important;
+        }
+
+        .mud-card {
+            box-shadow: none !important;
+            border: 1px solid #ddd !important;
+        }
+    }
+</style>
+
+<div class="pa-6 print-container">
+    <!-- Imitwe y'urupapuro n'aho bipyonda ngo basohore impapuro -->
+    <div class="d-flex justify-space-between align-center mb-6 no-print">
+        <MudText Typo="Typo.h3" Class="font-weight-bold" Style="color: #0f172a;">Rapport Global de Comptabilité</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Print" OnClick="ImprimerRapport">
+            Imprimer le Rapport
+        </MudButton>
+    </div>
+
+    <!-- Umutwe uzagaragara ku rupapuro rucapwa -->
+    <div class="d-none d-print-block mb-6 text-center">
+        <h2>TN'S SECRETARIAT PUBLIC</h2>
+        <h3>Rapport Global de Comptabilité (Revenus & Dépenses)</h3>
+        <p>Période du : @dateDebut?.ToString("dd/MM/yyyy") au @dateFin?.ToString("dd/MM/yyyy")</p>
+        <hr />
+    </div>
+
+    <!-- Igice cyo guhitamo amatariki (Nticyandikwa mu gihe cyo gusohora impapuro) -->
+    <MudCard Elevation="2" Class="pa-4 mb-6 no-print">
+        <MudGrid AlignItems="Center">
+            <MudItem xs="12" sm="4">
+                <MudDatePicker Label="Kuva ku italiki (Date Début)" @bind-Date="dateDebut" Variant="Variant.Outlined" Editable="true" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudDatePicker Label="Kugeza ku italiki (Date Fin)" @bind-Date="dateFin" Variant="Variant.Outlined" Editable="true" />
+            </MudItem>
+            <MudItem xs="12" sm="4" Class="d-flex align-center">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FiltrerComptabilite" StartIcon="@Icons.Material.Filled.FilterList" Class="full-width">
+                    Shakisha (Calculer)
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudCard>
+
+    <!-- Ibyiciro by'Amakuru muri rusange (Résumé) -->
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="4">
+            <DashboardCard Title="Total Revenus" Value="@(TotalRevenus.ToString("N0") + " FBu")" Icon="@Icons.Material.Filled.TrendingUp" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <DashboardCard Title="Total Dépenses" Value="@(TotalDepenses.ToString("N0") + " FBu")" Icon="@Icons.Material.Filled.TrendingDown" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <DashboardCard Title="Bénéfice Net" Value="@(BeneficeNet.ToString("N0") + " FBu")" Icon="@Icons.Material.Filled.AccountBalance" />
+        </MudItem>
+    </MudGrid>
+
+    <!-- Imbonerahamwe (Tables) zerekana amatariki n'ibintu byose -->
+    <MudGrid>
+        <!-- Table y'Abinjira (Paiements / Revenus) -->
+        <MudItem xs="12" md="6">
+            <MudCard Elevation="3" Class="pa-4">
+                <MudCardContent>
+                    <MudText Typo="Typo.h6" Class="mb-4" Color="Color.Primary">Détail des Revenus (Paiements)</MudText>
+                    <MudTable Items="@PaiementsFiltres" Dense="true" Hover="true">
+                        <HeaderContent>
+                            <MudTh>Date</MudTh>
+                            <MudTh>Dossier</MudTh>
+                            <MudTh Style="text-align:right">Montant</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.DatePaiement.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd>Dette #@context.DetteId</MudTd>
+                            <MudTd Style="text-align:right">@context.Montant.ToString("N0") FBu</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Table y'Aba-Dépenses -->
+        <MudItem xs="12" md="6">
+            <MudCard Elevation="3" Class="pa-4">
+                <MudCardContent>
+                    <MudText Typo="Typo.h6" Class="mb-4" Color="Color.Secondary">Détail des Dépenses</MudText>
+                    <MudTable Items="@DepensesFiltrees" Dense="true" Hover="true">
+                        <HeaderContent>
+                            <MudTh>Date</MudTh>
+                            <MudTh>Motif</MudTh>
+                            <MudTh Style="text-align:right">Montant</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.DateDepense.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd>@context.Motif</MudTd>
+                            <MudTd Style="text-align:right">@context.Montant.ToString("N0") FBu</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+</div>
+
+@code {
+    private DateTime? dateDebut = DateTime.Today.AddMonths(-1);
+    private DateTime? dateFin = DateTime.Today;
+
+    private List<PaiementDette> PaiementsFiltres = new();
+    private List<Depense> DepensesFiltrees = new();
+
+    private decimal TotalRevenus => PaiementsFiltres.Sum(p => p.Montant);
+    private decimal TotalDepenses => DepensesFiltrees.Sum(d => d.Montant);
+    private decimal BeneficeNet => TotalRevenus - TotalDepenses;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await FiltrerComptabilite();
+    }
+
+    private async Task FiltrerComptabilite()
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        var queryPaiements = context.Set<PaiementDette>().AsQueryable();
+        var queryDepenses = context.Set<Depense>().AsQueryable();
+
+        if (dateDebut.HasValue)
+        {
+            queryPaiements = queryPaiements.Where(p => p.DatePaiement.Date >= dateDebut.Value.Date);
+            queryDepenses = queryDepenses.Where(d => d.DateDepense.Date >= dateDebut.Value.Date);
+        }
+
+        if (dateFin.HasValue)
+        {
+            queryPaiements = queryPaiements.Where(p => p.DatePaiement.Date <= dateFin.Value.Date);
+            queryDepenses = queryDepenses.Where(d => d.DateDepense.Date <= dateFin.Value.Date);
+        }
+
+        PaiementsFiltres = await queryPaiements.OrderByDescending(p => p.DatePaiement).ToListAsync();
+        DepensesFiltrees = await queryDepenses.OrderByDescending(d => d.DateDepense).ToListAsync();
+        StateHasChanged();
+    }
+
+    private async Task ImprimerRapport()
+    {
+        await JS.InvokeVoidAsync("window.print");
+    }
+}

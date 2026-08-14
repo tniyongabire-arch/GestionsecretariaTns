@@ -1,0 +1,558 @@
+﻿@page "/dettes"
+@rendermode InteractiveServer
+
+@using GestionsecretariaTns.Models
+@using GestionsecretariaTns.Services
+@using MudBlazor
+
+@inject DetteService DetteService
+@inject ClientService ClientService
+@inject ServiceService ServiceService
+@inject UserSessionService Session
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudContainer MaxWidth="MaxWidth.False" Class="pa-6">
+
+    <!-- HEADER -->
+
+    <MudPaper Elevation="2"
+              Class="pa-5 mb-4 rounded-lg">
+
+        <MudStack Row="true"
+                  Justify="Justify.SpaceBetween"
+                  AlignItems="AlignItems.Center">
+
+            <MudStack Row="true"
+                      AlignItems="AlignItems.Center"
+                      Spacing="2">
+
+                <MudAvatar Color="Color.Primary"
+                           Size="Size.Large">
+
+                    <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet"/>
+
+                </MudAvatar>
+
+                <div>
+
+                    <MudText Typo="Typo.h4">
+                        Gestion des Dettes
+                    </MudText>
+
+                    <MudText Typo="Typo.body2"
+                             Color="Color.Secondary">
+
+                        Création et gestion des dettes
+
+                    </MudText>
+
+                </div>
+
+            </MudStack>
+
+            <MudChip T="string"
+                     Color="Color.Primary"
+                     Variant="Variant.Filled"
+                     Text="@($"{FilteredDettes.Count()} Enregistrements")"/>
+
+        </MudStack>
+
+    </MudPaper>
+
+    <!-- CONTENU -->
+
+    <MudGrid Spacing="3">
+
+        <!-- FORMULAIRE -->
+
+        <MudItem xs="12" md="4">
+
+            <MudPaper Elevation="2"
+                      Class="pa-5 rounded-lg"
+                      Style="height:100%;">
+
+                <MudForm @ref="_form">
+                    <MudAutocomplete T="Client"
+                                     Label="Nom du client"
+                                     Variant="Variant.Outlined"
+                                     Value="@selectedClient"
+                                     ValueChanged="OnClientChanged"
+                                     SearchFunc="SearchClients"
+                                     ToStringFunc="@(c => c == null ? string.Empty : $"{c.Nom} {c.Prenom}")"
+                                     ResetValueOnEmptyText="true"
+                                     CoerceText="true"
+                                     Clearable="true"
+                                     FullWidth="true" />
+
+                    <MudAutocomplete T="Service"
+                                     Label="Nom du service"
+                                     Variant="Variant.Outlined"
+                                     Value="@selectedService"
+                                     ValueChanged="OnServiceChanged"
+                                     SearchFunc="SearchServices"
+                                     ToStringFunc="@(s => s == null ? string.Empty : s.NomService)"
+                                     ResetValueOnEmptyText="true"
+                                     CoerceText="true"
+                                     Clearable="true"
+                                     FullWidth="true"
+                                     Class="mt-3" />
+                    <MudNumericField T="int"
+                                     Label="Quantité"
+                                     @bind-Value="dette.Quantite"
+                                     Variant="Variant.Outlined"
+                                     FullWidth="true"
+                                     Margin="Margin.Dense"
+                                     Immediate="true"
+                                     Min="1"
+                                     Required="true"
+                                     Class="mt-3" />
+                    <MudNumericField T="decimal"
+                                     Label="Prix unitaire"
+                                     @bind-Value="dette.PrixUnitaire"
+                                     Variant="Variant.Outlined"
+                                     FullWidth="true"
+                                     Margin="Margin.Dense"
+                                     Immediate="true"
+                                     Min="1"
+                                     Required="true"
+                                     Class="mt-3" />
+
+
+
+                    <MudNumericField T="decimal"
+                                     Label="Prix total"
+                                     Value="@(dette.Quantite * dette.PrixUnitaire)"
+                                     Variant="Variant.Outlined"
+                                     ReadOnly="true"
+                                     FullWidth="true"
+                                     Margin="Margin.Dense"
+                                     Class="mt-3" />
+
+                    <MudTextField T="string"
+                                  Label="Description"
+                                  @bind-Value="dette.Description"
+                                  Variant="Variant.Outlined"
+                                  Lines="4"
+                                  FullWidth="true"
+                                  Margin="Margin.Dense"
+                                  Class="mt-3" />
+
+                    <MudDivider Class="my-4" />
+
+                    <MudStack Row="true"
+                              Justify="Justify.FlexEnd"
+                              Spacing="2">
+
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Secondary"
+                                   StartIcon="@Icons.Material.Filled.Refresh"
+                                   OnClick="ResetForm">
+
+                            Annuler
+
+                        </MudButton>
+
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   StartIcon="@(isEditMode ? Icons.Material.Filled.Edit : Icons.Material.Filled.Save)"
+                                   OnClick="SaveDette"
+                                   Disabled="@loading">
+
+                            @if (loading)
+                            {
+                                <MudProgressCircular Indeterminate="true"
+                                                     Size="Size.Small"
+                                                     Class="me-2" />
+                            }
+
+                            @(isEditMode ? "Modifier" : "Enregistrer")
+
+                        </MudButton>
+
+                    </MudStack>
+
+                </MudForm>
+
+            </MudPaper>
+
+        </MudItem>
+        <!-- LISTE DES DETTES -->
+
+        <MudItem xs="12" md="8">
+
+            <MudPaper Elevation="2"
+                      Class="pa-5 rounded-lg">
+
+                <MudStack Row="true"
+                          Justify="Justify.SpaceBetween"
+                          AlignItems="AlignItems.Center"
+                          Class="mb-4">
+
+                    <MudStack Row="true"
+                              AlignItems="AlignItems.Center"
+                              Spacing="2">
+
+                        <MudAvatar Color="Color.Primary">
+
+                            <MudIcon Icon="@Icons.Material.Filled.FormatListBulleted" />
+
+                        </MudAvatar>
+
+                        <MudText Typo="Typo.h5">
+
+                            Liste des Dettes
+
+                        </MudText>
+
+                    </MudStack>
+                    <MudChip T="string"
+                             Color="Color.Success"
+                             Variant="Variant.Filled">
+
+                        @($"Total des dettes : {FilteredDettes.Sum(d => d.PrixTotal):N0} FBu")
+
+                    </MudChip>
+
+                </MudStack>
+
+                <MudTextField T="string"
+                              @bind-Value="searchString"
+                              Placeholder="Rechercher une dette..."
+                              Variant="Variant.Outlined"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search"
+                              Immediate="true"
+                              Clearable="true"
+                              FullWidth="true"
+                              Class="mb-4" />
+
+                <MudTable T="Dette"
+                          Items="FilteredDettes"
+                          Hover="true"
+                          Dense="true"
+                          Striped="true"
+                          Bordered="true">
+
+                    <HeaderContent>
+                        <MudTh>Client</MudTh>
+                        <MudTh>Service</MudTh>
+                        <MudTh>Qté</MudTh>
+                        <MudTh>Prix Unitaire</MudTh>
+                        <MudTh>Prix Total</MudTh>
+                        <MudTh>Date</MudTh>
+                        <MudTh >Actions</MudTh>
+                    </HeaderContent>
+
+                    <RowTemplate>
+
+                        <MudTd DataLabel="Client">
+
+                            @context.Client?.Nom @context.Client?.Prenom
+
+                        </MudTd>
+
+                        <MudTd DataLabel="Service">
+
+                            @context.Service?.NomService
+
+                        </MudTd>
+
+                        <MudTd DataLabel="Qté">
+
+                            @context.Quantite
+
+                        </MudTd>
+                        <MudTd DataLabel="Prix Unitaire">
+
+                            @context.PrixUnitaire
+
+                        </MudTd>
+                        <MudTd DataLabel="Total">
+
+                            @context.PrixTotal.ToString("N0")
+
+                        </MudTd>
+
+                        <MudTd DataLabel="Date">
+
+                            @context.DateDette.ToString("dd/MM/yyyy")
+
+                        </MudTd>
+
+                        <MudTd>
+
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                           Color="Color.Primary"
+                                           Size="Size.Small"
+                                           OnClick="@(() => EditDette(context.Id))" />
+
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           Class="ms-2"
+                                           OnClick="@(() => DeleteDette(context.Id))" />
+
+                        </MudTd>
+
+                    </RowTemplate>
+
+                    <NoRecordsContent>
+
+                        <MudText Align="Align.Center"
+                                 Class="pa-5">
+
+                            Aucune dette trouvée.
+
+                        </MudText>
+
+                    </NoRecordsContent>
+
+                </MudTable>
+
+            </MudPaper>
+
+        </MudItem>
+
+    </MudGrid>
+
+</MudContainer>
+@code {
+
+    private MudForm? _form;
+
+    private Dette dette = new();
+
+    private List<Dette> dettes = new();
+    private List<Client> clients = new();
+    private List<Service> services = new();
+
+    private string searchString = "";
+
+    private bool loading = false;
+    private bool isEditMode = false;
+
+    private IEnumerable<Dette> FilteredDettes =>
+        string.IsNullOrWhiteSpace(searchString)
+            ? dettes
+            : dettes.Where(d =>
+                (d.Client != null &&
+                    $"{d.Client.Nom} {d.Client.Prenom}"
+                    .Contains(searchString, StringComparison.OrdinalIgnoreCase))
+                ||
+                (d.Service != null &&
+                    d.Service.NomService
+                    .Contains(searchString, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerDettes();
+    }
+
+    private async Task ChargerDettes()
+    {
+        dettes = await DetteService.GetAllAsync();
+
+        clients = await ClientService.GetAllAsync();
+
+        services = await ServiceService.GetAllServicesAsync();
+    }
+
+    private async Task SaveDette()
+    {
+        await _form!.ValidateAsync();
+        if (selectedClient == null)
+        {
+            Snackbar.Add("Veuillez sélectionner un client.", Severity.Error);
+            return;
+        }
+
+        if (selectedService == null)
+        {
+            Snackbar.Add("Veuillez sélectionner un service.", Severity.Error);
+            return;
+        }
+        if (!_form.IsValid)
+            return;
+
+        loading = true;
+
+        try
+        {
+            dette.Utilisateur = Session.Username;
+            dette.PrixTotal = dette.Quantite * dette.PrixUnitaire;
+
+            if (!isEditMode)
+            {
+                await DetteService.AddAsync(dette);
+
+                Snackbar.Add("Dette enregistrée avec succès.", Severity.Success);
+            }
+            else
+            {
+                await DetteService.UpdateAsync(dette);
+
+                Snackbar.Add("Dette modifiée avec succès.", Severity.Success);
+            }
+
+            await ChargerDettes();
+
+            await ResetForm();
+        }
+        finally
+        {
+            loading = false;
+        }
+        if (dette.Quantite <= 0)
+        {
+           // Snackbar.Add("La quantité doit être supérieure à 0.", Severity.Error);
+            return;
+        }
+
+        if (dette.PrixUnitaire <= 0)
+        {
+           // Snackbar.Add("Le prix unitaire doit être supérieur à 0.", Severity.Error);
+            return;
+        }
+    }
+
+    private async Task EditDette(int id)
+    {
+        var d = await DetteService.GetByIdAsync(id);
+
+        if (d == null)
+            return;
+
+        dette = new Dette
+        {
+            Id = d.Id,
+            ClientId = d.ClientId,
+            ServiceId = d.ServiceId,
+            Quantite = d.Quantite,
+            PrixUnitaire = d.PrixUnitaire,
+            PrixVente = d.PrixVente,
+            PrixTotal = d.PrixTotal,
+            Description = d.Description,
+            DateDette = d.DateDette,
+            Utilisateur = d.Utilisateur
+        };
+
+        isEditMode = true;
+    }
+
+    private async Task DeleteDette(int id)
+    {
+        bool confirm = await JS.InvokeAsync<bool>(
+            "confirm",
+            "Voulez-vous vraiment supprimer cette dette ?");
+
+        if (!confirm)
+            return;
+
+        await DetteService.DeleteAsync(id);
+
+        await ChargerDettes();
+
+        Snackbar.Add("Dette supprimée avec succès.", Severity.Success);
+    }
+
+    private async Task ResetForm()
+    {
+        dette = new Dette
+        {
+            Quantite = 1,
+            PrixUnitaire = 1
+        };
+
+        isEditMode = false;
+
+        loading = false;
+
+        if (_form != null)
+            await _form.ResetAsync();
+    }
+    private Client? selectedClient;
+
+    private Task<IEnumerable<Client>> SearchClients(string value, CancellationToken token)
+    {
+        IEnumerable<Client> result;
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            result = clients.Take(20);
+        }
+        else
+        {
+            result = clients
+                .Where(c =>
+                    c.Nom.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                    c.Prenom.Contains(value, StringComparison.OrdinalIgnoreCase))
+                .Take(20);
+        }
+
+        return Task.FromResult(result);
+    }
+    private void OnClientChanged(Client? client)
+    {
+        selectedClient = client;
+
+        if (client != null)
+            dette.ClientId = client.Id;
+    }
+    private Service? selectedService;
+
+    private Task<IEnumerable<Service>> SearchServices(string value, CancellationToken token)
+    {
+        IEnumerable<Service> result;
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            result = services.Take(20);
+        }
+        else
+        {
+            result = services
+                .Where(s => s.NomService.Contains(value, StringComparison.OrdinalIgnoreCase))
+                .Take(20);
+        }
+
+        return Task.FromResult(result);
+    }
+
+    private void OnServiceChanged(Service? service)
+    {
+        selectedService = service;
+
+        if (service != null)
+            dette.ServiceId = service.Id;
+    }
+}
+<style>
+
+    .dette-page {
+        min-height: 100vh;
+        background: #f5f7fb;
+    }
+
+    .header-card {
+        border-radius: 18px;
+    }
+
+    .form-card {
+        border-radius: 18px;
+        .mud-table thead, .mud-table thead th
+
+    
+    }
+
+    .mud-table thead {
+        background-color: #1976D2 !important;
+    }
+
+        .mud-table thead th {
+            background-color: #1976D2 !important;
+            color: white !important;
+            font-weight: bold;
+            text-align: center;
+        }
+</style>

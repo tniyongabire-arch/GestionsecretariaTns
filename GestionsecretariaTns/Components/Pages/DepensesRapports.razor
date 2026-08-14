@@ -1,0 +1,100 @@
+﻿@page "/depenses-rapports"
+@using MudBlazor
+@using GestionsecretariaTns.Models
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<GestionsecretariaTns.Data.ApplicationDbContext> ContextFactory
+
+<div class="pa-6">
+    <MudText Typo="Typo.h3" Class="font-weight-bold mb-6" Style="color: #0f172a;">Rapports des Dépenses</MudText>
+
+    <MudGrid>
+        <!-- Rapport Hebdomadaire -->
+        <MudItem xs="12" md="6">
+            <MudCard Elevation="3" Class="pa-4">
+                <MudCardContent>
+                    <MudText Typo="Typo.h5" Class="mb-4" Color="Color.Primary">Rapport Hebdomadaire (7 derniers jours)</MudText>
+                    <MudText Typo="Typo.subtitle1" Class="mb-4">
+                        Total Dépenses de la Semaine : <b>@TotalSemaine.ToString("N0") FBu</b>
+                    </MudText>
+
+                    <MudTable Items="@DepensesSemaine" Dense="true" Hover="true">
+                        <HeaderContent>
+                            <MudTh>Date</MudTh>
+                            <MudTh>Motif</MudTh>
+                            <MudTh>Catégorie</MudTh>
+                            <MudTh Style="text-align:right">Montant</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.DateDepense.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd>@context.Motif</MudTd>
+                            <MudTd>@context.Categorie</MudTd>
+                            <MudTd Style="text-align:right">@context.Montant.ToString("N0") FBu</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Rapport Mensuel -->
+        <MudItem xs="12" md="6">
+            <MudCard Elevation="3" Class="pa-4">
+                <MudCardContent>
+                    <MudText Typo="Typo.h5" Class="mb-4" Color="Color.Secondary">Rapport Mensuel (Mois en cours)</MudText>
+                    <MudText Typo="Typo.subtitle1" Class="mb-4">
+                        Total Dépenses du Mois : <b>@TotalMois.ToString("N0") FBu</b>
+                    </MudText>
+
+                    <MudTable Items="@DepensesMois" Dense="true" Hover="true">
+                        <HeaderContent>
+                            <MudTh>Date</MudTh>
+                            <MudTh>Motif</MudTh>
+                            <MudTh>Catégorie</MudTh>
+                            <MudTh Style="text-align:right">Montant</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.DateDepense.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd>@context.Motif</MudTd>
+                            <MudTd>@context.Categorie</MudTd>
+                            <MudTd Style="text-align:right">@context.Montant.ToString("N0") FBu</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+</div>
+
+@code {
+    private List<Depense> DepensesSemaine = new();
+    private List<Depense> DepensesMois = new();
+    private decimal TotalSemaine => DepensesSemaine.Sum(d => d.Montant);
+    private decimal TotalMois => DepensesMois.Sum(d => d.Montant);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerRapports();
+    }
+
+    private async Task ChargerRapports()
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        DateTime aujourdhui = DateTime.Today;
+        DateTime debutSemaine = aujourdhui.AddDays(-7);
+        DateTime debutMois = new DateTime(aujourdhui.Year, aujourdhui.Month, 1);
+
+        var toutesLesDepenses = await context.Set<Depense>().ToListAsync();
+
+        // Gufata iz'icyumweru (iminsi 7 ishize)
+        DepensesSemaine = toutesLesDepenses
+            .Where(d => d.DateDepense.Date >= debutSemaine && d.DateDepense.Date <= aujourdhui)
+            .OrderByDescending(d => d.DateDepense)
+            .ToList();
+
+        // Gufata iz'ukwezi kwose kugeza ubu
+        DepensesMois = toutesLesDepenses
+            .Where(d => d.DateDepense.Date >= debutMois && d.DateDepense.Date <= aujourdhui)
+            .OrderByDescending(d => d.DateDepense)
+            .ToList();
+    }
+}

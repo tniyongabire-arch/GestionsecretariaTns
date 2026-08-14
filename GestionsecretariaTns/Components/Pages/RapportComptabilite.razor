@@ -1,0 +1,91 @@
+﻿@page "/rapport-comptabilite"
+@rendermode InteractiveServer
+
+@using GestionsecretariaTns.Services
+@using MudBlazor
+
+@inject DepenseService DepenseService
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4 px-4">
+
+    <MudPaper Elevation="1" Class="pa-5 mb-6 rounded-lg" Style="border-left: 6px solid var(--mud-palette-info);">
+        <MudText Typo="Typo.h5" Class="font-weight-bold">Rapport de Comptabilité (Revenus vs Dépenses)</MudText>
+        <MudText Typo="Typo.body2" Class="text-muted">Analysez la situation financière journalière et mensuelle.</MudText>
+    </MudPaper>
+
+    <MudGrid Class="mb-4">
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-3">Rapport Journalier (Uyu munsi)</MudText>
+                <MudDivider Class="mb-3" />
+                <div class="d-flex justify-space-between mb-2">
+                    <MudText>Total Revenus :</MudText>
+                    <MudText Color="Color.Success" Class="font-weight-bold">@revenusJour.ToString("N0") FBu</MudText>
+                </div>
+                <div class="d-flex justify-space-between mb-2">
+                    <MudText>Total Dépenses :</MudText>
+                    <MudText Color="Color.Error" Class="font-weight-bold">@depensesJour.ToString("N0") FBu</MudText>
+                </div>
+                <MudDivider Class="my-2" />
+                <div class="d-flex justify-space-between">
+                    <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Bénéfice Net Journalier :</MudText>
+                    <MudText Typo="Typo.subtitle1" Color="@(beneficeJour >= 0 ? Color.Primary : Color.Error)" Class="font-weight-bold">@beneficeJour.ToString("N0") FBu</MudText>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-3">Rapport Mensuel (Uku kwezi)</MudText>
+                <MudDivider Class="mb-3" />
+                <div class="d-flex justify-space-between mb-2">
+                    <MudText>Total Revenus :</MudText>
+                    <MudText Color="Color.Success" Class="font-weight-bold">@revenusMois.ToString("N0") FBu</MudText>
+                </div>
+                <div class="d-flex justify-space-between mb-2">
+                    <MudText>Total Dépenses :</MudText>
+                    <MudText Color="Color.Error" Class="font-weight-bold">@depensesMois.ToString("N0") FBu</MudText>
+                </div>
+                <MudDivider Class="my-2" />
+                <div class="d-flex justify-space-between">
+                    <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Bénéfice Net Mensuel :</MudText>
+                    <MudText Typo="Typo.subtitle1" Color="@(beneficeMois >= 0 ? Color.Primary : Color.Error)" Class="font-weight-bold">@beneficeMois.ToString("N0") FBu</MudText>
+                </div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private decimal revenusJour = 0;
+    private decimal depensesJour = 0;
+    private decimal beneficeJour => revenusJour - depensesJour;
+
+    private decimal revenusMois = 0;
+    private decimal depensesMois = 0;
+    private decimal beneficeMois => revenusMois - depensesMois;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = DateTime.Now;
+
+        // Ibya uyu munsi
+        revenusJour = await DepenseService.GetTotalRevenusJourAsync(today);
+        depensesJour = await DepenseService.GetTotalDepensesJourAsync(today);
+
+        // Iby'uku kwezi kose
+        var allPaiements = await DepenseService.GetAllAsync(); // Cyangwa se ukoreshe query y'ukwezi
+        var allDepenses = await DepenseService.GetAllAsync();
+
+        // Kubara ukwezi kugezweho (Month & Year matching)
+        var paiementsMoisList = (await DepenseService.GetTotalRevenusJourAsync(today)); // Ushobora guhindura ukabihuza na Query y'ukwezi kose muri DbContext
+
+        // Urugero rwo kubara ukwezi kose ukoresheje LINQ kuri DbContext (twongeramo izi methods muri Service niba zikenewe):
+        // Reba muri ApplicationDbContext cyangwa ufate urutonde rwose:
+        var depensesAll = await DepenseService.GetAllAsync();
+        depensesMois = depensesAll.Where(d => d.DateDepense.Month == today.Month && d.DateDepense.Year == today.Year).Sum(d => d.Montant);
+
+        // Kubera ko dufite PaiementDetteService, ushobora no kuyifashisha hano:
+        // revenusMois = ...
+    }
+}
